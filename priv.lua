@@ -774,7 +774,7 @@ do
     Title.Size = UDim2.new(0.84, 0, 0, 36)
     Title.Position = UDim2.new(0.08, 0, 0.06, 0)
     Title.BackgroundTransparency = 1
-    Title.Text = "Yarazen V Hybrid Evo X"
+    Title.Text = "Yarazen V Hybrid Evo"
     Title.TextXAlignment = Enum.TextXAlignment.Center
     Title.TextColor3 = PURE_WHITE
     Title.Font = Enum.Font.ArialBold
@@ -853,7 +853,7 @@ do
         unlockedLabel.Size = UDim2.new(1, -24, 0, 36)
         unlockedLabel.Position = UDim2.new(0, 12, 0.34, 0)
         unlockedLabel.BackgroundTransparency = 1
-        unlockedLabel.Text = "Yarazen V Hybrid Evo X Edition Active."
+        unlockedLabel.Text = "Yarazen V Hybrid Evo Active."
         unlockedLabel.TextColor3 = PURE_WHITE
         unlockedLabel.Font = Enum.Font.ArialBold
         unlockedLabel.TextSize = 15
@@ -935,7 +935,7 @@ end
 VMaxDiag = { shown = false, buildBroken = false }
 
 function VMaxDiag.fatal(message)
-    warn("[Yarazen] " .. tostring(message))
+    warn("[V-Max] " .. tostring(message))
     if VMaxDiag.shown then return end
     VMaxDiag.shown = true
     pcall(function()
@@ -981,7 +981,7 @@ function VMaxDiag.fatal(message)
         title.TextColor3 = PURE_WHITE
         title.TextXAlignment = Enum.TextXAlignment.Left
         title.LayoutOrder = 1
-        title.Text = "Yarazen V Hybrid Evo X - load error"
+        title.Text = "Yarazen V Hybrid Evo - load error"
         title.Parent = frame
 
         local body = Instance.new("TextLabel")
@@ -1019,7 +1019,7 @@ local function VMaxLoadIris()
         error("this executor has no loadstring, which Iris needs", 0)
     end
 
-    print("[Yarazen] downloading Iris " .. IRIS_VERSION .. " (" .. #IRIS_MODULES .. " modules)")
+    print("[V-Max] downloading Iris " .. IRIS_VERSION .. " (" .. #IRIS_MODULES .. " modules)")
 
     local sources = {}
     local remaining = #IRIS_MODULES
@@ -1059,7 +1059,7 @@ local function VMaxLoadIris()
     if #missing > 0 then
         error("could not download Iris from any mirror (" .. table.concat(missing, ", ") .. ")", 0)
     end
-    print("[Yarazen] Iris downloaded, compiling")
+    print("[V-Max] Iris downloaded, compiling")
 
     local function ResolvePath(fromPath, chain)
         local dir = fromPath:match("^(.*)/[^/]+$") or ""
@@ -1292,7 +1292,7 @@ local function VMaxLoadIris()
     if not ok then
         error("Iris failed to load: " .. tostring(IrisLib), 0)
     end
-    print("[Yarazen] Iris ready")
+    print("[V-Max] Iris ready")
     return IrisLib
 end
 
@@ -1327,7 +1327,7 @@ do
         VMaxDiag.fatal("Iris.Init failed for parent " .. tostring(irisParent) .. ":\n" .. tostring(initErr))
         return
     end
-    print("[Yarazen] Iris initialised in " .. tostring(irisParent))
+    print("[V-Max] Iris initialised in " .. tostring(irisParent))
 end
 
 _G._417_shutdown = function()
@@ -1562,7 +1562,7 @@ Notify = function(title, content, duration)
         titleLabel.TextSize = 13
         titleLabel.TextColor3 = PURE_WHITE
         titleLabel.TextXAlignment = Enum.TextXAlignment.Left
-        titleLabel.Text = tostring(title or "Yarazen V Hybrid Evo X")
+        titleLabel.Text = tostring(title or "Yarazen V Hybrid Evo")
         titleLabel.LayoutOrder = 1
         titleLabel.Parent = card
 
@@ -2540,7 +2540,7 @@ EnableHatSpoofer = function(rawId, notifyOnSuccess)
     local id = ParseAccessoryId(rawId)
     if not id then
         if notifyOnSuccess then
-            Notify("Yarazen V Hybrid Evo X", "Enter a valid Hat Accessory ID first.", 4)
+            Notify("Yarazen V Hybrid Evo", "Enter a valid Hat Accessory ID first.", 4)
         end
         return false
     end
@@ -2566,9 +2566,9 @@ EnableHatSpoofer = function(rawId, notifyOnSuccess)
         end
         if notifyOnSuccess then
             if okApplied then
-                Notify("Yarazen V Hybrid Evo X", "Equipped Hat ID: " .. tostring(id), 3)
+                Notify("Yarazen V Hybrid Evo", "Equipped Hat ID: " .. tostring(id), 3)
             else
-                Notify("Yarazen V Hybrid Evo X", "Could not load accessory ID " .. tostring(id) .. ".", 4)
+                Notify("Yarazen V Hybrid Evo", "Could not load accessory ID " .. tostring(id) .. ".", 4)
             end
         end
     end)
@@ -3083,11 +3083,11 @@ end
 StatusBtn, StatusLabel = CreateStyledButton(MainFrame, "SPAM")
 spamActive = false
 SpamAcc = 0
-local CPS_RING_CAP = 2048
-realSpamTimestamps = table.create(CPS_RING_CAP, 0)
+local SPAM_RING_CAP = 2048
+realSpamTimestamps = table.create(SPAM_RING_CAP, 0)
 cpsHead = 1
-local cpsTail = 0
-local cpsCount = 0
+cpsTail = 0
+cpsCount = 0
 liveMeasuredCPS = 0
 
 ToggleSpam = function()
@@ -3100,7 +3100,6 @@ ToggleSpam = function()
     cpsTail = 0
     cpsCount = 0
     liveMeasuredCPS = 0
-    lastLobbySpamCheck = 0
     SaveConfig(false)
 end
 
@@ -3683,15 +3682,11 @@ local function RefreshSnapshot(now)
     Snapshot.curveCFrame = ApplyCurveToCFrame(baseCf, false)
     local vp = cam.ViewportSize
     Snapshot.aim = { vp.X * 0.5, vp.Y * 0.5 }
-    local screenPos = Snapshot.screenPositions
-    for k in pairs(screenPos) do
-        screenPos[k] = nil
-    end
+    table.clear(Snapshot.screenPositions)
     for _, c in ipairs(AliveFolder:GetChildren()) do
-        local pp = c.PrimaryPart
-        if pp then
-            local pt, onScreen = cam:WorldToScreenPoint(pp.Position)
-            if onScreen then screenPos[c.Name] = pt end
+        if c.PrimaryPart then
+            local pt, onScreen = cam:WorldToScreenPoint(c.PrimaryPart.Position)
+            if onScreen then Snapshot.screenPositions[c.Name] = pt end
         end
     end
 end
@@ -3706,7 +3701,7 @@ local lastClashCheck = 0
 
 IsInClash = function()
     local now = os.clock()
-    if now - lastClashCheck < 0.04 then
+    if now - lastClashCheck < 0.06 then
         return cachedInClash
     end
     lastClashCheck = now
@@ -3716,7 +3711,7 @@ IsInClash = function()
         return false
     end
     local myPos = char.PrimaryPart.Position
-    local ball = BallHelper.get_ball()
+    local ball = Tracked_Ball and Tracked_Ball.Parent and Tracked_Ball or BallHelper.get_ball()
     if ball then
         local ballPos = (ball == Tracked_Ball and Real_Ball_Position) or ball.Position
         if (myPos - ballPos).Magnitude <= 38 then
@@ -3724,7 +3719,9 @@ IsInClash = function()
             return true
         end
     end
-    for _, other in ipairs(AliveFolder:GetChildren()) do
+    local aliveChildren = AliveFolder:GetChildren()
+    for i = 1, #aliveChildren do
+        local other = aliveChildren[i]
         if other ~= char and other.PrimaryPart then
             if (myPos - other.PrimaryPart.Position).Magnitude <= 28 then
                 cachedInClash = true
@@ -3738,23 +3735,6 @@ end
 
 local lastAnimTime = 0
 local ANIM_INTERVAL = 0.03
-local lastLobbySpamCheck = 0
-local cachedSpamCanParry = true
-
-local function FastManualSpamParry(now)
-    if now - lastLobbySpamCheck >= 0.12 then
-        lastLobbySpamCheck = now
-        cachedSpamCanParry = (not isInLobby()) or hasBallAnywhere()
-    end
-    if not cachedSpamCanParry then return end
-    if config.animfix and (now - lastAnimTime >= ANIM_INTERVAL) then
-        lastAnimTime = now
-        SpamParry_Animation()
-    end
-    local dirCFrame = Snapshot.neutralCFrame
-    if not dirCFrame then return end
-    sendParry(dirCFrame, Snapshot.screenPositions, Snapshot.aim)
-end
 
 function BallHelper.parry(forceNeutralNoCurve)
     if isInLobby() then
@@ -3873,23 +3853,18 @@ VMaxTrack(RunService.Heartbeat:Connect(function(dt)
         PI.integral = 0
         PI.windowTime = 0
         PI.windowFires = 0
-        cpsHead = 1
-        cpsTail = 0
-        cpsCount = 0
         liveMeasuredCPS = 0
     else
-        local char = LocalPlayer.Character
-        if char and char.PrimaryPart and is_player_alive_and_in_alive() then
-            local spamLagScale = dt > 0.055 and math.max(antiLagScale, 0.85) or 1.0
-            local activeTargetRate = PI.targetRate * spamLagScale
+        if is_player_alive_and_in_alive() and LocalPlayer.Character and LocalPlayer.Character.PrimaryPart then
+            local activeTargetRate = PI.targetRate * antiLagScale
             PI.windowTime = PI.windowTime + safeDt
             if PI.windowTime >= PI.window then
                 local measured = PI.windowFires / PI.windowTime
-                PI.measuredRate = PI.measuredRate == 0 and measured or (PI.measuredRate * 0.5 + measured * 0.5)
+                PI.measuredRate = PI.measuredRate * 0.6 + measured * 0.4
                 local err = activeTargetRate - PI.measuredRate
                 PI.integral = math.clamp(PI.integral + err * PI.windowTime, PI.integralMin, PI.integralMax)
                 local correction = PI.kp * err + PI.ki * PI.integral
-                PI.effectiveRate = math.clamp(activeTargetRate + correction, activeTargetRate * 0.85, activeTargetRate * 1.45)
+                PI.effectiveRate = math.clamp(activeTargetRate + correction, activeTargetRate * 0.75, activeTargetRate * 1.65)
                 PI.windowTime = 0
                 PI.windowFires = 0
             end
@@ -3901,7 +3876,9 @@ VMaxTrack(RunService.Heartbeat:Connect(function(dt)
                 SpamAcc = maxBurstAcc
             end
 
-            local maxFrameFires = math.max(1, math.floor(SPAM_MAX_PER_FRAME * spamLagScale))
+            -- Scale frame fire budget smoothly during sustained clashes or elevated dt to prevent frame-time spikes
+            local clashThrottle = (antiLagScale < 1.0 or safeDt > 0.025) and 0.65 or 1.0
+            local maxFrameFires = math.max(1, math.floor(SPAM_MAX_PER_FRAME * antiLagScale * clashThrottle))
             local fires = math.floor(SpamAcc / interval)
             if fires > maxFrameFires then fires = maxFrameFires end
             if fires > 0 then
@@ -3909,26 +3886,26 @@ VMaxTrack(RunService.Heartbeat:Connect(function(dt)
                 if SpamAcc < 0 then SpamAcc = 0 end
                 PI.windowFires = PI.windowFires + fires
                 for _ = 1, fires do
-                    FastManualSpamParry(now)
-                    if cpsCount == CPS_RING_CAP then
-                        cpsHead = (cpsHead % CPS_RING_CAP) + 1
-                        cpsCount -= 1
+                    SendParry()
+                    cpsTail = (cpsTail % SPAM_RING_CAP) + 1
+                    if cpsCount == SPAM_RING_CAP then
+                        cpsHead = (cpsHead % SPAM_RING_CAP) + 1
+                    else
+                        cpsCount += 1
                     end
-                    cpsTail = (cpsTail % CPS_RING_CAP) + 1
                     realSpamTimestamps[cpsTail] = now
-                    cpsCount += 1
                 end
             end
         else
             SpamAcc = 0
         end
-
-        while cpsCount > 0 and (now - realSpamTimestamps[cpsHead]) > 1 do
-            cpsHead = (cpsHead % CPS_RING_CAP) + 1
-            cpsCount -= 1
-        end
-        liveMeasuredCPS = cpsCount
     end
+
+    while cpsCount > 0 and (now - realSpamTimestamps[cpsHead]) > 1 do
+        cpsHead = (cpsHead % SPAM_RING_CAP) + 1
+        cpsCount -= 1
+    end
+    liveMeasuredCPS = spamActive and cpsCount or 0
 
     hudUpdateAcc += safeDt
     if hudUpdateAcc >= 0.08 then
@@ -4813,7 +4790,7 @@ function BuildVMaxUI()
     _G._417_windowSize = windowSize
     _G._417_windowPos = windowPos
 
-    local window = Iris.Window({ "Yarazen V Hybrid Evo X" }, { size = windowSize, position = windowPos })
+    local window = Iris.Window({ "Yarazen V Hybrid Evo" }, { size = windowSize, position = windowPos })
     if window and window.Instance then
         _G._417_window = window.Instance
         _G._417_windowWidget = window
@@ -4958,7 +4935,7 @@ function BuildVMaxUI()
         end)
         if Iris.Button({ "equip / refresh hat now" }).clicked() then
             if config.hat_accessory_id == "" then
-                Notify("Yarazen V Hybrid Evo X", "Enter a Hat Accessory ID first.", 3)
+                Notify("Yarazen V Hybrid Evo", "Enter a Hat Accessory ID first.", 3)
             else
                 config.hat_spoofer = true
                 EnableHatSpoofer(config.hat_accessory_id, true)
@@ -4968,7 +4945,7 @@ function BuildVMaxUI()
         if Iris.Button({ "remove spoofed hats" }).clicked() then
             DisableHatSpoofer()
             SaveConfig(false)
-            Notify("Yarazen V Hybrid Evo X", "Removed spoofed hat accessories.", 3)
+            Notify("Yarazen V Hybrid Evo", "Removed spoofed hat accessories.", 3)
         end
 
         local function ParseAvatarInput(value)
@@ -4991,14 +4968,14 @@ function BuildVMaxUI()
                                 config.avatar_id = tostring(resolved)
                                 EnableAvatarSpoofer(resolved)
                             else
-                                Notify("Yarazen V Hybrid Evo X", "Could not resolve avatar id/name", 4)
+                                Notify("Yarazen V Hybrid Evo", "Could not resolve avatar id/name", 4)
                             end
                         end)
                     else
                         EnableAvatarSpoofer(id)
                     end
                 else
-                    Notify("Yarazen V Hybrid Evo X", "Enter avatar id/name first", 5)
+                    Notify("Yarazen V Hybrid Evo", "Enter avatar id/name first", 5)
                 end
             else
                 DisableAvatarSpoofer()
@@ -5049,13 +5026,13 @@ function BuildVMaxUI()
         if Iris.Button({ "set device & rejoin" }).clicked() then
             if EnableDeviceSpoofer(config.device_spoof) then
                 if config.device_spoof == "Off" then
-                    Notify("Yarazen V Hybrid Evo X", "Device spoof off. Rejoin to restore your real device.", 5)
+                    Notify("Yarazen V Hybrid Evo", "Device spoof off. Rejoin to restore your real device.", 5)
                 else
-                    Notify("Yarazen V Hybrid Evo X", "Others will see " .. config.device_spoof .. ". Rejoining now.", 4)
+                    Notify("Yarazen V Hybrid Evo", "Others will see " .. config.device_spoof .. ". Rejoining now.", 4)
                     task.delay(1.5, RejoinDeviceSpoofer)
                 end
             else
-                Notify("Yarazen V Hybrid Evo X", "Executor can't queue scripts, so the profile device won't change.", 5)
+                Notify("Yarazen V Hybrid Evo", "Executor can't queue scripts, so the profile device won't change.", 5)
             end
         end
 
@@ -5078,9 +5055,9 @@ function BuildVMaxUI()
         if Iris.Button({ "apply screen" }).clicked() then
             SetDeviceScreen(config.device_screen)
             if config.device_screen == "Off" then
-                Notify("Yarazen V Hybrid Evo X", "Screen back to normal. Rejoin to fully clear the mobile layout.", 5)
+                Notify("Yarazen V Hybrid Evo", "Screen back to normal. Rejoin to fully clear the mobile layout.", 5)
             else
-                Notify("Yarazen V Hybrid Evo X", "Your screen now acts like " .. config.device_screen .. ".", 4)
+                Notify("Yarazen V Hybrid Evo", "Your screen now acts like " .. config.device_screen .. ".", 4)
             end
         end
         local shownDevice = config.device_spoof ~= "Off" and config.device_spoof or "real"
@@ -5108,9 +5085,9 @@ function BuildVMaxUI()
         if Iris.Button({ "force refresh winstreak" }).clicked() then
             if config.winstreak_spoofer then
                 EnableWinstreakSpoofer()
-                Notify("Yarazen V Hybrid Evo X", "Winstreak display refreshed.", 3)
+                Notify("Yarazen V Hybrid Evo", "Winstreak display refreshed.", 3)
             else
-                Notify("Yarazen V Hybrid Evo X", "Enable winstreak spoofer first.", 3)
+                Notify("Yarazen V Hybrid Evo", "Enable winstreak spoofer first.", 3)
             end
         end
 
@@ -5120,7 +5097,7 @@ function BuildVMaxUI()
                 if config.sword_name ~= "" then
                     EnableSwordChanger(config.sword_name)
                 else
-                    Notify("Yarazen V Hybrid Evo X", "Enter a sword name first", 4)
+                    Notify("Yarazen V Hybrid Evo", "Enter a sword name first", 4)
                 end
             else
                 DisableSwordChanger()
@@ -5140,7 +5117,7 @@ function BuildVMaxUI()
         end, false)
         if Iris.Button({ "restore sword" }).clicked() then
             task.spawn(RestoreSwordPose)
-            Notify("Yarazen V Hybrid Evo X", "Sword position and animation restored.", 4)
+            Notify("Yarazen V Hybrid Evo", "Sword position and animation restored.", 4)
         end
 
         Iris.SeparatorText({ "cosmetics" })
@@ -5345,7 +5322,7 @@ MakeDraggable(MainFrame, nil, StatusBtn, ToggleSpam)
 
 task.spawn(function()
     task.wait(1.2)
-    Notify("Yarazen V Hybrid Evo X", "Yarazen V Hybrid Evo X Edition Active.", 8)
+    Notify("Yarazen V Hybrid Evo", "Yarazen V Hybrid Evo Active.", 8)
 end)
 
 local function VMaxApplyViewportLayout()
