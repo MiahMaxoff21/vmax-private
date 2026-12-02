@@ -465,7 +465,7 @@ config = {
     clash_sword_jitter = true,
     animfix = true,
     spam_keybind = "E",
-    spam_cps = 480,
+    spam_cps = 960,
     show_spam = false,
     show_ball_speed = false,
     show_ping_cps = false,
@@ -774,7 +774,7 @@ do
     Title.Size = UDim2.new(0.84, 0, 0, 36)
     Title.Position = UDim2.new(0.08, 0, 0.06, 0)
     Title.BackgroundTransparency = 1
-    Title.Text = "Yarazen V Hybrid Evo"
+    Title.Text = "V-Max Xtreme Red"
     Title.TextXAlignment = Enum.TextXAlignment.Center
     Title.TextColor3 = PURE_WHITE
     Title.Font = Enum.Font.ArialBold
@@ -853,7 +853,7 @@ do
         unlockedLabel.Size = UDim2.new(1, -24, 0, 36)
         unlockedLabel.Position = UDim2.new(0, 12, 0.34, 0)
         unlockedLabel.BackgroundTransparency = 1
-        unlockedLabel.Text = "Yarazen V Hybrid Evo Active."
+        unlockedLabel.Text = "V-Max Xtreme Red Edition Active."
         unlockedLabel.TextColor3 = PURE_WHITE
         unlockedLabel.Font = Enum.Font.ArialBold
         unlockedLabel.TextSize = 15
@@ -981,7 +981,7 @@ function VMaxDiag.fatal(message)
         title.TextColor3 = PURE_WHITE
         title.TextXAlignment = Enum.TextXAlignment.Left
         title.LayoutOrder = 1
-        title.Text = "Yarazen V Hybrid Evo - load error"
+        title.Text = "V-Max Xtreme Red - load error"
         title.Parent = frame
 
         local body = Instance.new("TextLabel")
@@ -1562,7 +1562,7 @@ Notify = function(title, content, duration)
         titleLabel.TextSize = 13
         titleLabel.TextColor3 = PURE_WHITE
         titleLabel.TextXAlignment = Enum.TextXAlignment.Left
-        titleLabel.Text = tostring(title or "Yarazen V Hybrid Evo")
+        titleLabel.Text = tostring(title or "V-Max Xtreme Red")
         titleLabel.LayoutOrder = 1
         titleLabel.Parent = card
 
@@ -2540,7 +2540,7 @@ EnableHatSpoofer = function(rawId, notifyOnSuccess)
     local id = ParseAccessoryId(rawId)
     if not id then
         if notifyOnSuccess then
-            Notify("Yarazen V Hybrid Evo", "Enter a valid Hat Accessory ID first.", 4)
+            Notify("V-Max Xtreme Red", "Enter a valid Hat Accessory ID first.", 4)
         end
         return false
     end
@@ -2566,9 +2566,9 @@ EnableHatSpoofer = function(rawId, notifyOnSuccess)
         end
         if notifyOnSuccess then
             if okApplied then
-                Notify("Yarazen V Hybrid Evo", "Equipped Hat ID: " .. tostring(id), 3)
+                Notify("V-Max Xtreme Red", "Equipped Hat ID: " .. tostring(id), 3)
             else
-                Notify("Yarazen V Hybrid Evo", "Could not load accessory ID " .. tostring(id) .. ".", 4)
+                Notify("V-Max Xtreme Red", "Could not load accessory ID " .. tostring(id) .. ".", 4)
             end
         end
     end)
@@ -3083,11 +3083,8 @@ end
 StatusBtn, StatusLabel = CreateStyledButton(MainFrame, "SPAM")
 spamActive = false
 SpamAcc = 0
-local SPAM_RING_CAP = 2048
-realSpamTimestamps = table.create(SPAM_RING_CAP, 0)
+realSpamTimestamps = {}
 cpsHead = 1
-cpsTail = 0
-cpsCount = 0
 liveMeasuredCPS = 0
 
 ToggleSpam = function()
@@ -3096,9 +3093,11 @@ ToggleSpam = function()
     SetButtonActive(spamActive, StatusBtn, StatusLabel)
     StatusLabel.Text = spamActive and "SPAMMING" or "SPAM"
     SpamAcc = 0
+    spamStepAcc = 0
+    spamStampCount = 0
+    spamStampWrite = 1
+    table.clear(realSpamTimestamps)
     cpsHead = 1
-    cpsTail = 0
-    cpsCount = 0
     liveMeasuredCPS = 0
     SaveConfig(false)
 end
@@ -3701,7 +3700,7 @@ local lastClashCheck = 0
 
 IsInClash = function()
     local now = os.clock()
-    if now - lastClashCheck < 0.06 then
+    if now - lastClashCheck < 0.04 then
         return cachedInClash
     end
     lastClashCheck = now
@@ -3711,7 +3710,7 @@ IsInClash = function()
         return false
     end
     local myPos = char.PrimaryPart.Position
-    local ball = Tracked_Ball and Tracked_Ball.Parent and Tracked_Ball or BallHelper.get_ball()
+    local ball = BallHelper.get_ball()
     if ball then
         local ballPos = (ball == Tracked_Ball and Real_Ball_Position) or ball.Position
         if (myPos - ballPos).Magnitude <= 38 then
@@ -3719,9 +3718,7 @@ IsInClash = function()
             return true
         end
     end
-    local aliveChildren = AliveFolder:GetChildren()
-    for i = 1, #aliveChildren do
-        local other = aliveChildren[i]
+    for _, other in ipairs(AliveFolder:GetChildren()) do
         if other ~= char and other.PrimaryPart then
             if (myPos - other.PrimaryPart.Position).Magnitude <= 28 then
                 cachedInClash = true
@@ -3788,9 +3785,101 @@ resetPI = function()
     SpamAcc = 0
 end
 
+-- Fast manual spam engine with clash-aware frame budgeting and zero-GC ring buffer
+local SPAM_STAMP_CAP = 2048
+local spamStampCount = 0
+local spamStampWrite = 1
+local cachedLastAnimTime = 0
+local cachedNeutralCf = CFrame.new()
+local cachedScreenPos = {}
+local cachedAim = { 0, 0 }
+local cachedPingRounded = 0
+local cachedIsInLobby = false
+local cachedAliveInGame = false
+local cachedStateClock = 0
+
+local function RefreshSpamFastContext(now)
+    if now - cachedStateClock >= 0.03 then
+        cachedStateClock = now
+        cachedIsInLobby = isInLobby()
+        cachedAliveInGame = is_player_alive_and_in_alive()
+        cachedPingRounded = math.floor((Snapshot.ping or 0) + 0.5)
+        if Snapshot.neutralCFrame then
+            cachedNeutralCf = Snapshot.neutralCFrame
+        end
+        if Snapshot.screenPositions then
+            cachedScreenPos = Snapshot.screenPositions
+        end
+        if Snapshot.aim then
+            cachedAim = Snapshot.aim
+        end
+    end
+end
+
+local function RecordSpamTimestamp(now)
+    if #realSpamTimestamps < SPAM_STAMP_CAP then
+        realSpamTimestamps[#realSpamTimestamps + 1] = now
+    else
+        realSpamTimestamps[spamStampWrite] = now
+        spamStampWrite += 1
+        if spamStampWrite > SPAM_STAMP_CAP then
+            spamStampWrite = 1
+        end
+    end
+    if spamStampCount < SPAM_STAMP_CAP then
+        spamStampCount += 1
+    end
+end
+
+local function CountRecentSpamCPS(now)
+    if spamStampCount <= 0 then
+        return 0
+    end
+    local count = 0
+    local n = #realSpamTimestamps
+    for i = 1, n do
+        local ts = realSpamTimestamps[i]
+        if ts and (now - ts) <= 1 then
+            count += 1
+        end
+    end
+    return count
+end
+
 local function SendParry()
+    RefreshSpamFastContext(os.clock())
+    if cachedIsInLobby and not hasBallAnywhere() then
+        return false
+    end
+    if config.animfix then
+        local now = os.clock()
+        if now - cachedLastAnimTime >= 0.045 then
+            cachedLastAnimTime = now
+            SpamParry_Animation()
+        end
+    end
+    local okSend, didSend = pcall(sendParry, cachedNeutralCf, cachedScreenPos, cachedAim)
+    if okSend and didSend then
+        return true
+    end
     return pcall(BallHelper.parry, true)
 end
+
+resetPI = function()
+    PI.targetRate = spamCPS
+    PI.effectiveRate = spamCPS
+    PI.integral = 0
+    PI.measuredRate = 0
+    PI.windowTime = 0
+    PI.windowFires = 0
+    SPAM_MAX_PER_FRAME = math.clamp(math.ceil(spamCPS / 18), 10, 48)
+    SPAM_MAX_BURST = math.clamp(math.ceil(spamCPS / 32), 5, 16)
+    SpamAcc = 0
+    spamStampCount = 0
+    spamStampWrite = 1
+    table.clear(realSpamTimestamps)
+end
+resetPI()
 
 local function ApplyClashSwordJitter(dt)
     local char = LocalPlayer.Character
@@ -3838,6 +3927,55 @@ VMaxTrack(LocalPlayer.CharacterAdded:Connect(function()
 end))
 
 local hudUpdateAcc = 0
+local spamStepAcc = 0
+local SPAM_STEP_DT = 1 / 120
+
+local function RunManualSpamStep(stepDt, now, antiLagScale, inClash)
+    RefreshSpamFastContext(now)
+    local char = LocalPlayer.Character
+    local root = char and (char.PrimaryPart or char:FindFirstChild("HumanoidRootPart"))
+    if not (cachedAliveInGame and root) then
+        SpamAcc = 0
+        return
+    end
+
+    -- During sustained clashing, cap rate/burst gently so frame times stay smooth
+    local clashScale = inClash and 0.72 or 1.0
+    local activeTargetRate = PI.targetRate * antiLagScale * clashScale
+
+    PI.windowTime += stepDt
+    if PI.windowTime >= PI.window then
+        local measured = PI.windowFires / PI.windowTime
+        PI.measuredRate = PI.measuredRate * 0.55 + measured * 0.45
+        local err = activeTargetRate - PI.measuredRate
+        PI.integral = math.clamp(PI.integral + err * PI.windowTime, PI.integralMin, PI.integralMax)
+        local correction = PI.kp * err + PI.ki * PI.integral
+        PI.effectiveRate = math.clamp(activeTargetRate + correction, activeTargetRate * 0.8, activeTargetRate * 1.75)
+        PI.windowTime = 0
+        PI.windowFires = 0
+    end
+
+    local interval = 1 / math.max(PI.effectiveRate, 1)
+    SpamAcc = math.min(SpamAcc + stepDt, interval * SPAM_MAX_BURST)
+
+    local maxFrameFires = math.max(1, math.floor(SPAM_MAX_PER_FRAME * antiLagScale * clashScale))
+    local fires = math.floor(SpamAcc / interval)
+    if fires > maxFrameFires then
+        fires = maxFrameFires
+    end
+
+    if fires > 0 then
+        SpamAcc -= fires * interval
+        if SpamAcc < 0 then
+            SpamAcc = 0
+        end
+        PI.windowFires += fires
+        for _ = 1, fires do
+            SendParry()
+            RecordSpamTimestamp(now)
+        end
+    end
+end
 
 VMaxTrack(RunService.Heartbeat:Connect(function(dt)
     StepVisualAnimations(dt)
@@ -3845,74 +3983,35 @@ VMaxTrack(RunService.Heartbeat:Connect(function(dt)
     local now = os.clock()
     local safeDt = math.clamp(dt, 0, SPAM_MAX_DT)
     local antiLagScale = AntiLagTick(dt)
+    local inClash = spamActive and IsInClash() or false
 
     ApplyClashSwordJitter(safeDt)
 
     if not spamActive then
         SpamAcc = 0
+        spamStepAcc = 0
         PI.integral = 0
         PI.windowTime = 0
         PI.windowFires = 0
         liveMeasuredCPS = 0
     else
-        if is_player_alive_and_in_alive() and LocalPlayer.Character and LocalPlayer.Character.PrimaryPart then
-            local activeTargetRate = PI.targetRate * antiLagScale
-            PI.windowTime = PI.windowTime + safeDt
-            if PI.windowTime >= PI.window then
-                local measured = PI.windowFires / PI.windowTime
-                PI.measuredRate = PI.measuredRate * 0.6 + measured * 0.4
-                local err = activeTargetRate - PI.measuredRate
-                PI.integral = math.clamp(PI.integral + err * PI.windowTime, PI.integralMin, PI.integralMax)
-                local correction = PI.kp * err + PI.ki * PI.integral
-                PI.effectiveRate = math.clamp(activeTargetRate + correction, activeTargetRate * 0.75, activeTargetRate * 1.65)
-                PI.windowTime = 0
-                PI.windowFires = 0
-            end
-
-            local interval = 1 / math.max(PI.effectiveRate, 1)
-            SpamAcc = SpamAcc + safeDt
-            local maxBurstAcc = interval * SPAM_MAX_BURST
-            if SpamAcc > maxBurstAcc then
-                SpamAcc = maxBurstAcc
-            end
-
-            -- Scale frame fire budget smoothly during sustained clashes or elevated dt to prevent frame-time spikes
-            local clashThrottle = (antiLagScale < 1.0 or safeDt > 0.025) and 0.65 or 1.0
-            local maxFrameFires = math.max(1, math.floor(SPAM_MAX_PER_FRAME * antiLagScale * clashThrottle))
-            local fires = math.floor(SpamAcc / interval)
-            if fires > maxFrameFires then fires = maxFrameFires end
-            if fires > 0 then
-                SpamAcc = SpamAcc - fires * interval
-                if SpamAcc < 0 then SpamAcc = 0 end
-                PI.windowFires = PI.windowFires + fires
-                for _ = 1, fires do
-                    SendParry()
-                    cpsTail = (cpsTail % SPAM_RING_CAP) + 1
-                    if cpsCount == SPAM_RING_CAP then
-                        cpsHead = (cpsHead % SPAM_RING_CAP) + 1
-                    else
-                        cpsCount += 1
-                    end
-                    realSpamTimestamps[cpsTail] = now
-                end
-            end
-        else
-            SpamAcc = 0
+        spamStepAcc += safeDt
+        local maxCatchup = SPAM_STEP_DT * 4
+        if spamStepAcc > maxCatchup then
+            spamStepAcc = maxCatchup
         end
+        while spamStepAcc >= SPAM_STEP_DT do
+            spamStepAcc -= SPAM_STEP_DT
+            RunManualSpamStep(SPAM_STEP_DT, now, antiLagScale, inClash)
+        end
+        liveMeasuredCPS = CountRecentSpamCPS(now)
     end
-
-    while cpsCount > 0 and (now - realSpamTimestamps[cpsHead]) > 1 do
-        cpsHead = (cpsHead % SPAM_RING_CAP) + 1
-        cpsCount -= 1
-    end
-    liveMeasuredCPS = spamActive and cpsCount or 0
 
     hudUpdateAcc += safeDt
     if hudUpdateAcc >= 0.08 then
         hudUpdateAcc = 0
         if StatsFrame.Visible then
-            local pingRounded = math.floor(Snapshot.ping + 0.5)
-            StatsLabel.Text = string.format("Ping: %dms  |  CPS: %d", pingRounded, liveMeasuredCPS)
+            StatsLabel.Text = string.format("Ping: %dms  |  CPS: %d", cachedPingRounded, liveMeasuredCPS)
         end
         if SpeedFrame.Visible then
             local speed = GetBallSpeed()
@@ -4790,7 +4889,7 @@ function BuildVMaxUI()
     _G._417_windowSize = windowSize
     _G._417_windowPos = windowPos
 
-    local window = Iris.Window({ "Yarazen V Hybrid Evo" }, { size = windowSize, position = windowPos })
+    local window = Iris.Window({ "V-Max Xtreme Red" }, { size = windowSize, position = windowPos })
     if window and window.Instance then
         _G._417_window = window.Instance
         _G._417_windowWidget = window
@@ -4935,7 +5034,7 @@ function BuildVMaxUI()
         end)
         if Iris.Button({ "equip / refresh hat now" }).clicked() then
             if config.hat_accessory_id == "" then
-                Notify("Yarazen V Hybrid Evo", "Enter a Hat Accessory ID first.", 3)
+                Notify("V-Max Xtreme Red", "Enter a Hat Accessory ID first.", 3)
             else
                 config.hat_spoofer = true
                 EnableHatSpoofer(config.hat_accessory_id, true)
@@ -4945,7 +5044,7 @@ function BuildVMaxUI()
         if Iris.Button({ "remove spoofed hats" }).clicked() then
             DisableHatSpoofer()
             SaveConfig(false)
-            Notify("Yarazen V Hybrid Evo", "Removed spoofed hat accessories.", 3)
+            Notify("V-Max Xtreme Red", "Removed spoofed hat accessories.", 3)
         end
 
         local function ParseAvatarInput(value)
@@ -4968,14 +5067,14 @@ function BuildVMaxUI()
                                 config.avatar_id = tostring(resolved)
                                 EnableAvatarSpoofer(resolved)
                             else
-                                Notify("Yarazen V Hybrid Evo", "Could not resolve avatar id/name", 4)
+                                Notify("V-Max Xtreme Red", "Could not resolve avatar id/name", 4)
                             end
                         end)
                     else
                         EnableAvatarSpoofer(id)
                     end
                 else
-                    Notify("Yarazen V Hybrid Evo", "Enter avatar id/name first", 5)
+                    Notify("V-Max Xtreme Red", "Enter avatar id/name first", 5)
                 end
             else
                 DisableAvatarSpoofer()
@@ -5026,13 +5125,13 @@ function BuildVMaxUI()
         if Iris.Button({ "set device & rejoin" }).clicked() then
             if EnableDeviceSpoofer(config.device_spoof) then
                 if config.device_spoof == "Off" then
-                    Notify("Yarazen V Hybrid Evo", "Device spoof off. Rejoin to restore your real device.", 5)
+                    Notify("V-Max Xtreme Red", "Device spoof off. Rejoin to restore your real device.", 5)
                 else
-                    Notify("Yarazen V Hybrid Evo", "Others will see " .. config.device_spoof .. ". Rejoining now.", 4)
+                    Notify("V-Max Xtreme Red", "Others will see " .. config.device_spoof .. ". Rejoining now.", 4)
                     task.delay(1.5, RejoinDeviceSpoofer)
                 end
             else
-                Notify("Yarazen V Hybrid Evo", "Executor can't queue scripts, so the profile device won't change.", 5)
+                Notify("V-Max Xtreme Red", "Executor can't queue scripts, so the profile device won't change.", 5)
             end
         end
 
@@ -5055,9 +5154,9 @@ function BuildVMaxUI()
         if Iris.Button({ "apply screen" }).clicked() then
             SetDeviceScreen(config.device_screen)
             if config.device_screen == "Off" then
-                Notify("Yarazen V Hybrid Evo", "Screen back to normal. Rejoin to fully clear the mobile layout.", 5)
+                Notify("V-Max Xtreme Red", "Screen back to normal. Rejoin to fully clear the mobile layout.", 5)
             else
-                Notify("Yarazen V Hybrid Evo", "Your screen now acts like " .. config.device_screen .. ".", 4)
+                Notify("V-Max Xtreme Red", "Your screen now acts like " .. config.device_screen .. ".", 4)
             end
         end
         local shownDevice = config.device_spoof ~= "Off" and config.device_spoof or "real"
@@ -5085,9 +5184,9 @@ function BuildVMaxUI()
         if Iris.Button({ "force refresh winstreak" }).clicked() then
             if config.winstreak_spoofer then
                 EnableWinstreakSpoofer()
-                Notify("Yarazen V Hybrid Evo", "Winstreak display refreshed.", 3)
+                Notify("V-Max Xtreme Red", "Winstreak display refreshed.", 3)
             else
-                Notify("Yarazen V Hybrid Evo", "Enable winstreak spoofer first.", 3)
+                Notify("V-Max Xtreme Red", "Enable winstreak spoofer first.", 3)
             end
         end
 
@@ -5097,7 +5196,7 @@ function BuildVMaxUI()
                 if config.sword_name ~= "" then
                     EnableSwordChanger(config.sword_name)
                 else
-                    Notify("Yarazen V Hybrid Evo", "Enter a sword name first", 4)
+                    Notify("V-Max Xtreme Red", "Enter a sword name first", 4)
                 end
             else
                 DisableSwordChanger()
@@ -5117,7 +5216,7 @@ function BuildVMaxUI()
         end, false)
         if Iris.Button({ "restore sword" }).clicked() then
             task.spawn(RestoreSwordPose)
-            Notify("Yarazen V Hybrid Evo", "Sword position and animation restored.", 4)
+            Notify("V-Max Xtreme Red", "Sword position and animation restored.", 4)
         end
 
         Iris.SeparatorText({ "cosmetics" })
@@ -5322,7 +5421,7 @@ MakeDraggable(MainFrame, nil, StatusBtn, ToggleSpam)
 
 task.spawn(function()
     task.wait(1.2)
-    Notify("Yarazen V Hybrid Evo", "Yarazen V Hybrid Evo Active.", 8)
+    Notify("V-Max Xtreme Red", "V-Max Xtreme Red Edition Active.", 8)
 end)
 
 local function VMaxApplyViewportLayout()
