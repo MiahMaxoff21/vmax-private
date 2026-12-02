@@ -465,7 +465,7 @@ config = {
     clash_sword_jitter = true,
     animfix = true,
     spam_keybind = "E",
-    spam_cps = 1200,
+    spam_cps = 480,
     show_spam = false,
     show_ball_speed = false,
     show_ping_cps = false,
@@ -588,7 +588,7 @@ pcall(function()
             if data.spam_keybind then config.spam_keybind = tostring(data.spam_keybind) end
             if data.spam_cps ~= nil then
                 local n = tonumber(data.spam_cps)
-                if n then config.spam_cps = math.clamp(math.floor(n) * 2, 120, 4000) end
+                if n then config.spam_cps = math.clamp(math.floor(n) * 2, 120, 2000) end
             end
             if data.sword_changer ~= nil then config.sword_changer = data.sword_changer end
             if data.sword_name then config.sword_name = tostring(data.sword_name) end
@@ -3083,8 +3083,11 @@ end
 StatusBtn, StatusLabel = CreateStyledButton(MainFrame, "SPAM")
 spamActive = false
 SpamAcc = 0
-realSpamTimestamps = {}
+local SPAM_RING_CAP = 2048
+realSpamTimestamps = table.create(SPAM_RING_CAP, 0)
 cpsHead = 1
+cpsTail = 0
+cpsCount = 0
 liveMeasuredCPS = 0
 
 ToggleSpam = function()
@@ -3093,8 +3096,9 @@ ToggleSpam = function()
     SetButtonActive(spamActive, StatusBtn, StatusLabel)
     StatusLabel.Text = spamActive and "SPAMMING" or "SPAM"
     SpamAcc = 0
-    table.clear(realSpamTimestamps)
     cpsHead = 1
+    cpsTail = 0
+    cpsCount = 0
     liveMeasuredCPS = 0
     SaveConfig(false)
 end
@@ -3697,7 +3701,7 @@ local lastClashCheck = 0
 
 IsInClash = function()
     local now = os.clock()
-    if now - lastClashCheck < 0.04 then
+    if now - lastClashCheck < 0.06 then
         return cachedInClash
     end
     lastClashCheck = now
@@ -3707,7 +3711,7 @@ IsInClash = function()
         return false
     end
     local myPos = char.PrimaryPart.Position
-    local ball = BallHelper.get_ball()
+    local ball = Tracked_Ball and Tracked_Ball.Parent and Tracked_Ball or BallHelper.get_ball()
     if ball then
         local ballPos = (ball == Tracked_Ball and Real_Ball_Position) or ball.Position
         if (myPos - ballPos).Magnitude <= 38 then
@@ -3715,7 +3719,9 @@ IsInClash = function()
             return true
         end
     end
-    for _, other in ipairs(AliveFolder:GetChildren()) do
+    local aliveChildren = AliveFolder:GetChildren()
+    for i = 1, #aliveChildren do
+        local other = aliveChildren[i]
         if other ~= char and other.PrimaryPart then
             if (myPos - other.PrimaryPart.Position).Magnitude <= 28 then
                 cachedInClash = true
@@ -3751,20 +3757,20 @@ end
 -- ==== parry engine (scoped: keeps the main chunk under Luau's 200-local limit) ====
 local spamCPS, resetPI, parryActive, parried_balls, SetAutoParry, ToggleAutoParryFromKeybind, VMaxFireAbility
 do
-spamCPS = math.clamp((tonumber(config.spam_cps) or 1200), 120, 4000)
+spamCPS = math.clamp((tonumber(config.spam_cps) or 480), 120, 2000)
 local SPAM_MAX_DT = 0.05
-local SPAM_MAX_PER_FRAME = 64
-local SPAM_MAX_BURST = 24
+local SPAM_MAX_PER_FRAME = 20
+local SPAM_MAX_BURST = 8
 
 local PI = {
     targetRate = spamCPS,
     measuredRate = 0,
     integral = 0,
-    integralMin = -16000,
-    integralMax = 16000,
-    kp = 0.55,
-    ki = 0.14,
-    window = 0.03,
+    integralMin = -8000,
+    integralMax = 8000,
+    kp = 0.35,
+    ki = 0.06,
+    window = 0.05,
     windowTime = 0,
     windowFires = 0,
     effectiveRate = spamCPS,
@@ -3777,25 +3783,13 @@ resetPI = function()
     PI.measuredRate = 0
     PI.windowTime = 0
     PI.windowFires = 0
-    SPAM_MAX_PER_FRAME = math.clamp(math.ceil(spamCPS / 15), 24, 120)
-    SPAM_MAX_BURST = math.clamp(math.ceil(spamCPS / 25), 12, 36)
+    SPAM_MAX_PER_FRAME = math.clamp(math.ceil(spamCPS / 24), 8, 32)
+    SPAM_MAX_BURST = math.clamp(math.ceil(spamCPS / 40), 4, 12)
     SpamAcc = 0
 end
 
 local function SendParry()
-    if isInLobby() and not hasBallAnywhere() then
-        return false
-    end
-    if config.animfix then
-        local t = os.clock()
-        if t - lastAnimTime >= ANIM_INTERVAL then
-            lastAnimTime = t
-            SpamParry_Animation()
-        end
-    end
-    local dirCFrame = Snapshot.neutralCFrame
-    if not dirCFrame then return false end
-    return pcall(sendParry, dirCFrame, Snapshot.screenPositions, Snapshot.aim)
+    return pcall(BallHelper.parry, true)
 end
 
 local function ApplyClashSwordJitter(dt)
@@ -3870,7 +3864,7 @@ VMaxTrack(RunService.Heartbeat:Connect(function(dt)
                 local err = activeTargetRate - PI.measuredRate
                 PI.integral = math.clamp(PI.integral + err * PI.windowTime, PI.integralMin, PI.integralMax)
                 local correction = PI.kp * err + PI.ki * PI.integral
-                PI.effectiveRate = math.clamp(activeTargetRate + correction, activeTargetRate * 0.85, activeTargetRate * 2.15)
+                PI.effectiveRate = math.clamp(activeTargetRate + correction, activeTargetRate * 0.75, activeTargetRate * 1.65)
                 PI.windowTime = 0
                 PI.windowFires = 0
             end
@@ -3882,7 +3876,9 @@ VMaxTrack(RunService.Heartbeat:Connect(function(dt)
                 SpamAcc = maxBurstAcc
             end
 
-            local maxFrameFires = math.max(1, math.floor(SPAM_MAX_PER_FRAME * antiLagScale))
+            -- Scale frame fire budget smoothly during sustained clashes or elevated dt to prevent frame-time spikes
+            local clashThrottle = (antiLagScale < 1.0 or safeDt > 0.025) and 0.65 or 1.0
+            local maxFrameFires = math.max(1, math.floor(SPAM_MAX_PER_FRAME * antiLagScale * clashThrottle))
             local fires = math.floor(SpamAcc / interval)
             if fires > maxFrameFires then fires = maxFrameFires end
             if fires > 0 then
@@ -3891,7 +3887,13 @@ VMaxTrack(RunService.Heartbeat:Connect(function(dt)
                 PI.windowFires = PI.windowFires + fires
                 for _ = 1, fires do
                     SendParry()
-                    realSpamTimestamps[#realSpamTimestamps + 1] = now
+                    cpsTail = (cpsTail % SPAM_RING_CAP) + 1
+                    if cpsCount == SPAM_RING_CAP then
+                        cpsHead = (cpsHead % SPAM_RING_CAP) + 1
+                    else
+                        cpsCount += 1
+                    end
+                    realSpamTimestamps[cpsTail] = now
                 end
             end
         else
@@ -3899,20 +3901,11 @@ VMaxTrack(RunService.Heartbeat:Connect(function(dt)
         end
     end
 
-    local totalStamps = #realSpamTimestamps
-    while cpsHead <= totalStamps and (now - realSpamTimestamps[cpsHead]) > 1 do
-        realSpamTimestamps[cpsHead] = nil
-        cpsHead += 1
+    while cpsCount > 0 and (now - realSpamTimestamps[cpsHead]) > 1 do
+        cpsHead = (cpsHead % SPAM_RING_CAP) + 1
+        cpsCount -= 1
     end
-    if cpsHead > 64 and cpsHead > totalStamps * 0.5 then
-        local compacted = {}
-        for i = cpsHead, totalStamps do
-            compacted[#compacted + 1] = realSpamTimestamps[i]
-        end
-        realSpamTimestamps = compacted
-        cpsHead = 1
-    end
-    liveMeasuredCPS = spamActive and math.max(0, #realSpamTimestamps - cpsHead + 1) or 0
+    liveMeasuredCPS = spamActive and cpsCount or 0
 
     hudUpdateAcc += safeDt
     if hudUpdateAcc >= 0.08 then
@@ -4902,13 +4895,13 @@ function BuildVMaxUI()
     Iris.Tab({ "v-apm" })
         Iris.SeparatorText({ "spam" })
         local cpsState = Iris.TableState(config, "spam_cps", function(value)
-            spamCPS = math.clamp(math.floor((tonumber(value) or 1200) + 0.5), 120, 4000)
+            spamCPS = math.clamp(math.floor((tonumber(value) or 480) + 0.5), 120, 2000)
             config.spam_cps = spamCPS
             resetPI()
             SaveConfig(false)
             return false
         end)
-        VMaxSliderBox("spam cps", cpsState, 120, 4000, "%d CPS")
+        VMaxSliderBox("spam cps", cpsState, 120, 2000, "%d CPS")
         VMaxToggle("clash sword move", config, "clash_sword_jitter")
         VMaxToggle("show spam button", config, "show_spam", function(value)
             MainFrame.Visible = value
