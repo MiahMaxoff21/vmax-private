@@ -2376,45 +2376,11 @@ pcall(function()
     if setthreadidentity then pcall(setthreadidentity, old) end
 end)
 
-local AnimationFixService = { Cache = {}, Tracks = {}, TrackSword = nil, TrackAnimator = nil }
+local AnimationFixService = { Cache = {} }
 local function GetParryCD() return 0 end
 local function StopAnimation(animationtrack)
     local StopFadeTime = animationtrack:GetAttribute("StopFadeTime")
     animationtrack:Stop(StopFadeTime)
-end
-
-local function ClearGrabTracks()
-    for _, track in ipairs(AnimationFixService.Tracks) do
-        pcall(function()
-            if track.IsPlaying then track:Stop(0) end
-            track:Destroy()
-        end)
-    end
-    table.clear(AnimationFixService.Tracks)
-    if AnimationFixService.AnimConn then
-        pcall(function() AnimationFixService.AnimConn:Disconnect() end)
-        AnimationFixService.AnimConn = nil
-    end
-end
-
--- Yield to the game's own Parry/SuccessParry tracks instead of stacking our
--- Action4 GrabParry on top; otherwise the old pose holds until our track ends.
-local function IsGameParryAnimationTrack(track)
-    if not track or track:GetAttribute("_417_animfix") then return false end
-    local name = track.Name
-    return track:GetAttribute("SuccessParry") == true
-        or track:GetAttribute("Parry") == true
-        or string.find(name, "^SuccessParry") ~= nil
-        or string.find(name, "^Parry") ~= nil
-end
-
-local function IsGameParryAnimationPlaying(animator)
-    local ok, tracks = pcall(function() return animator:GetPlayingAnimationTracks() end)
-    if not ok or not tracks then return false end
-    for _, track in ipairs(tracks) do
-        if IsGameParryAnimationTrack(track) then return true end
-    end
-    return false
 end
 
 local function PlayGrabAnimation(animationtrack)
@@ -2452,12 +2418,8 @@ local function GetParryAnimation(swordName)
         end
     end
     if not animation then
-        local apiModule = ReplicatedStorage.Shared:FindFirstChild("SwordAPI")
-        local collection = apiModule and apiModule:FindFirstChild("Collection")
-        local defaultCollection = collection and collection:FindFirstChild("Default")
-        if defaultCollection then
-            animation = defaultCollection:FindFirstChild("GrabParry") or defaultCollection:FindFirstChild("Grab")
-        end
+        local defaultCollection = SwordAPI.Collection.Default
+        animation = defaultCollection and (defaultCollection:FindFirstChild("GrabParry") or defaultCollection:FindFirstChild("Grab"))
     end
     AnimationFixService.Cache[cacheKey] = animation
     return animation
@@ -2468,42 +2430,6 @@ ParryCooldownActive = false
 ParryProcessing = false
 local ParryM1Stop = false
 
-do
-    local cdGuard = _G._417_cdGuard
-    if not cdGuard then
-        cdGuard = {
-            failedAt = 0,
-            lastAttemptAt = 0,
-            pendingToken = 0,
-            handledBall = nil,
-            handledAt = 0,
-            lastFallbackAt = 0,
-            parryingLast = nil,
-            trackedChar = nil,
-            parryConn = nil,
-        }
-        _G._417_cdGuard = cdGuard
-    end
-    cdGuard.failedAt = 0
-    cdGuard.lastAttemptAt = 0
-    cdGuard.pendingToken = cdGuard.pendingToken + 1
-    cdGuard.handledBall = nil
-    cdGuard.handledAt = 0
-    cdGuard.lastFallbackAt = 0
-    cdGuard.markAttempt = function()
-        local cd = _G._417_cdGuard
-        local attemptAt = os.clock()
-        cd.lastAttemptAt = attemptAt
-        cd.pendingToken = cd.pendingToken + 1
-        task.delay(0.25, function()
-            local current = _G._417_cdGuard
-            local success = _G._417_parrySuccessAt
-            if success and success >= attemptAt then return end
-            current.failedAt = os.clock()
-        end)
-    end
-end
-
 local function PlayParry_Animation()
     if not config.animfix then return end
     if isInLobby() or not is_player_alive_and_in_alive() then return end
@@ -2511,14 +2437,6 @@ local function PlayParry_Animation()
     if not humanoid or humanoid.Health <= 0 then return end
     local animator = humanoid:FindFirstChildOfClass("Animator") or humanoid:FindFirstChild("Animator")
     if not animator then return end
-    if IsGameParryAnimationPlaying(animator) then
-        for _, track in ipairs(AnimationFixService.Tracks) do
-            pcall(function()
-                if track.IsPlaying then track:Stop(0.05) end
-            end)
-        end
-        return
-    end
     local currentSword = nil
     if config.sword_changer and config.sword_name ~= "" then
         currentSword = config.sword_name
@@ -2529,55 +2447,26 @@ local function PlayParry_Animation()
     end
     local animation = GetParryAnimation(currentSword)
     if not animation then
-        local apiModule = ReplicatedStorage.Shared:FindFirstChild("SwordAPI")
-        local collection = apiModule and apiModule:FindFirstChild("Collection")
-        local defaultCollection = collection and collection:FindFirstChild("Default")
-        if defaultCollection then
-            animation = defaultCollection:FindFirstChild("GrabParry") or defaultCollection:FindFirstChild("Grab")
-        end
+        animation = SwordAPI.Collection.Default:FindFirstChild("GrabParry")
         if not animation then return end
     end
-    if AnimationFixService.TrackAnimator ~= animator or AnimationFixService.TrackSword ~= currentSword then
-        ClearGrabTracks()
-        AnimationFixService.TrackAnimator = animator
-        AnimationFixService.TrackSword = currentSword
-        local ok, track = pcall(function()
-            local loaded = animator:LoadAnimation(animation)
-            for key, value in pairs(animation:GetAttributes()) do
-                loaded:SetAttribute(key, value)
-            end
-            loaded:SetAttribute("_417_animfix", true)
-            return loaded
-        end)
-        if not ok or not track then return end
-        AnimationFixService.Tracks[1] = track
-        AnimationFixService.AnimConn = animator.AnimationPlayed:Connect(function(played)
-            if not IsGameParryAnimationTrack(played) then return end
-            for _, active in ipairs(AnimationFixService.Tracks) do
-                pcall(function()
-                    if active.IsPlaying then active:Stop(0.05) end
-                end)
-            end
-        end)
-        VMaxTrack(AnimationFixService.AnimConn)
-        _G._417_animTracks = _G._417_animTracks or {}
-        _G._417_animTracks[#_G._417_animTracks + 1] = track
-        while #_G._417_animTracks > 8 do
-            table.remove(_G._417_animTracks, 1)
+    if AnimationController then
+        for _, track in pairs(AnimationController:GetPlayingAnimationTracks(animator)) do
+            if track:GetAttribute("SuccessParry") then pcall(StopAnimation, track) end
         end
-    end
-    for _, track in ipairs(AnimationFixService.Tracks) do
-        pcall(function()
-            if track.IsPlaying then track:Stop(0.05) end
-            PlayGrabAnimation(track)
-        end)
+        local ok, GrabParry = pcall(function() return AnimationController:LoadAnimation(animator, animation, true) end)
+        if ok and GrabParry then PlayGrabAnimation(GrabParry) end
+    else
+        local track = animator:LoadAnimation(animation)
+        track.Priority = Enum.AnimationPriority.Action4
+        track:Play(0, 1, 1)
     end
 end
 
 local function SpamParry_Animation()
     if not config.animfix then return end
     if isInLobby() or not is_player_alive_and_in_alive() then return end
-    if ParryProcessing or ParryCooldownActive or ParryLocked or ParryM1Stop then return end
+    if ParryProcessing or ParryCooldownActive or ParryM1Stop then return end
     ParryProcessing = true
     ParryCooldownActive = true
     PlayParry_Animation()
@@ -2598,14 +2487,6 @@ end)
 
 pcall(function()
     VMaxTrack(ReplicatedStorage.Remotes.ParrySuccess.OnClientEvent:Connect(function()
-        _G._417_parrySuccessAt = os.clock()
-        _G._417_lastParrySuccessBall = _G._417_lastParryBall
-        _G._417_lastParrySuccessAt = _G._417_parrySuccessAt
-        local cd = _G._417_cdGuard
-        if cd then
-            cd.failedAt = 0
-            cd.pendingToken = cd.pendingToken + 1
-        end
         if not config.animfix then return end
         ParryProcessing = false
         ParryCooldownActive = false
@@ -2618,1293 +2499,13 @@ pcall(function()
         if not humanoid then return end
         local animator = humanoid:FindFirstChildOfClass("Animator") or humanoid:FindFirstChild("Animator")
         if not animator then return end
-        for _, track in ipairs(AnimationFixService.Tracks) do
-            pcall(function()
-                if track.IsPlaying then StopAnimation(track) end
-            end)
+        if AnimationController then
+            for _, track in pairs(AnimationController:GetPlayingAnimationTracks(animator)) do
+                if track:GetAttribute("GrabParry") then pcall(StopAnimation, track) end
+            end
         end
     end))
 end)
-
-do
-    local function HookParryCooldownTracker(character)
-        local cd = _G._417_cdGuard
-        if not cd or not character or cd.trackedChar == character then return end
-        if cd.parryConn then
-            pcall(function() cd.parryConn:Disconnect() end)
-            cd.parryConn = nil
-        end
-        cd.trackedChar = character
-        cd.failedAt = 0
-        cd.handledBall = nil
-        cd.parryingLast = character:GetAttribute("Parrying")
-        cd.parryConn = character:GetAttributeChangedSignal("Parrying"):Connect(function()
-            local value = character:GetAttribute("Parrying")
-            if value == true and _G._417_parryWindow then _G._417_parryWindow() end
-            local state = _G._417_cdGuard
-            if not state then return end
-            if state.parryingLast == true and value == false then
-                local success = _G._417_parrySuccessAt
-                if not success or os.clock() - success >= 0.75 then
-                    state.failedAt = os.clock()
-                end
-            elseif value == true or value == nil then
-                state.failedAt = 0
-            end
-            state.parryingLast = value
-        end)
-    end
-    HookParryCooldownTracker(LocalPlayer.Character)
-    VMaxTrack(LocalPlayer.CharacterAdded:Connect(HookParryCooldownTracker))
-end
-
-local Skin_State = {
-    Initialized = false,
-    Enabled = false,
-    ApplyingSword = false,
-    Renderer = nil,
-    Controller = nil,
-    SwordModel = "",
-    SwordAnimations = "",
-    SwordFX = "",
-    SlashName = "SlashEffect",
-    Installed = {},
-    HookedFuncs = {},
-    ConnEquipAttr = nil,
-    ConnCharAdded = nil,
-}
-
-local function Skin_Refresh_Slash()
-    local FXName = (Skin_State.SwordFX ~= "" and Skin_State.SwordFX) or Skin_State.SwordModel
-    local Renderer = Skin_State.Renderer or Achaotic_SwordInstances
-    if FXName ~= "" and Renderer and type(Renderer.GetSword) == "function" then
-        local OK, Slash = pcall(function() return Renderer:GetSword(FXName) end)
-        Skin_State.SlashName = (OK and Slash and Slash.SlashName) or "SlashEffect"
-    else
-        Skin_State.SlashName = "SlashEffect"
-    end
-end
-
-local function Skin_Set_Sword()
-    if not Skin_State.Enabled or Skin_State.ApplyingSword then return end
-    if Skin_State.SwordModel == "" or not LocalPlayer.Character then return end
-    local char = LocalPlayer.Character
-    local hum = char:FindFirstChildOfClass("Humanoid")
-    if not hum or hum.Health <= 0 then return end
-
-    Skin_State.ApplyingSword = true
-    local Renderer = Skin_State.Renderer or Achaotic_SwordInstances
-
-    pcall(function()
-        if Renderer and type(rawget(Renderer, "EquipSwordTo")) == "function" then
-            local Func = rawget(Renderer, "EquipSwordTo")
-            if type(getupvalues) == "function" and type(setupvalue) == "function" then
-                local Ups = getupvalues(Func)
-                for i = 1, #Ups do
-                    if type(Ups[i]) == "boolean" then
-                        setupvalue(Func, i, false)
-                        break
-                    end
-                end
-            end
-        end
-    end)
-
-    pcall(function()
-        if Renderer and type(Renderer.EquipSwordTo) == "function" then
-            Renderer:EquipSwordTo(char, Skin_State.SwordModel)
-        end
-    end)
-
-    pcall(function()
-        char:SetAttribute("CurrentlyEquippedSword", Skin_State.SwordModel)
-    end)
-
-    local Controller = Skin_State.Controller
-    if Controller then
-        pcall(function()
-            if type(Controller.SetSword) == "function" then
-                Controller:SetSword(Skin_State.SwordAnimations ~= "" and Skin_State.SwordAnimations or Skin_State.SwordModel)
-            end
-            local TargetSword = Skin_State.SwordFX ~= "" and Skin_State.SwordFX or Skin_State.SwordModel
-            if Controller.currentSword ~= nil then Controller.currentSword = TargetSword end
-            if Controller.SwordFX ~= nil then Controller.SwordFX = TargetSword end
-        end)
-    end
-
-    pcall(function()
-        local TargetSword = Skin_State.SwordFX ~= "" and Skin_State.SwordFX or Skin_State.SwordModel
-        local rem = ReplicatedStorage.Remotes:FindFirstChild("FireSwordInfo")
-        if rem and rem:IsA("RemoteEvent") and TargetSword ~= "" then
-            rem:FireServer(TargetSword)
-        end
-    end)
-
-    Skin_State.ApplyingSword = false
-    _G._417_swordSpoofed = Skin_State.SwordModel
-
-    local expected = Skin_State.SwordAnimations ~= "" and Skin_State.SwordAnimations or Skin_State.SwordModel
-    task.delay(0.7, function()
-        if not Skin_State.Enabled or Skin_State.ApplyingSword then return end
-        local current = Skin_State.SwordAnimations ~= "" and Skin_State.SwordAnimations or Skin_State.SwordModel
-        if current ~= expected then return end
-        local Controller = Skin_State.Controller
-        if Controller and type(Controller.SetSword) == "function" then
-            pcall(function() Controller:SetSword(expected) end)
-        end
-    end)
-end
-
-local function Skin_Hook_Remotes()
-    if type(getconnections) ~= "function" then return end
-    for _, RemoteName in ipairs({ "ParrySuccessAll", "ParryAttempt", "ParrySuccess", "PlaySound", "PlayVisuals" }) do
-        local Remote = ReplicatedStorage.Remotes:FindFirstChild(RemoteName)
-        if Remote and Remote:IsA("RemoteEvent") then
-            local Installed = Skin_State.Installed[RemoteName]
-            if Installed then
-                for i = #Installed, 1, -1 do
-                    if not Installed[i].Orig.Connected then
-                        pcall(function() Installed[i].Wrap:Disconnect() end)
-                        Skin_State.HookedFuncs[Installed[i].OrigFn] = nil
-                        Skin_State.HookedFuncs[Installed[i].WrapFn] = nil
-                        table.remove(Installed, i)
-                    end
-                end
-            end
-            local OK, Conns = pcall(getconnections, Remote.OnClientEvent)
-            if OK and type(Conns) == "table" then
-                for _, Connection in ipairs(Conns) do
-                    local Func = Connection.Function
-                    if Func and not Skin_State.HookedFuncs[Func] then
-                        Skin_State.HookedFuncs[Func] = true
-                        pcall(function() Connection:Disable() end)
-                        local TargetFunc = Func
-                        local OurFunc = function(...)
-                            local Args = { ... }
-                            local IsLocal = false
-                            for _, Arg in ipairs(Args) do
-                                if tostring(Arg) == LocalPlayer.Name or (typeof(Arg) == "Instance" and (Arg == LocalPlayer.Character or Arg == LocalPlayer)) then
-                                    IsLocal = true
-                                    break
-                                end
-                            end
-                            if IsLocal and Skin_State.Enabled and Skin_State.SwordModel ~= "" then
-                                local FXSword = (Skin_State.SwordFX ~= "" and Skin_State.SwordFX) or Skin_State.SwordModel
-                                Skin_Refresh_Slash()
-                                local SwordFound, SlashFound = false, false
-                                for i, Arg in ipairs(Args) do
-                                    if type(Arg) == "string" then
-                                        if FXSword ~= "" and not SlashFound and (Arg:match("Slash") or Arg == "Default" or Arg:match("Effect")) then
-                                            Args[i] = Skin_State.SlashName
-                                            SlashFound = true
-                                        elseif FXSword ~= "" and not SwordFound then
-                                            local IsSword = false
-                                            pcall(function()
-                                                if ReplicatedStorage.Shared.ReplicatedInstances.Swords:FindFirstChild(Arg) then IsSword = true end
-                                            end)
-                                            if IsSword or Arg == LocalPlayer:GetAttribute("CurrentlyEquippedSword") then
-                                                Args[i] = FXSword
-                                                SwordFound = true
-                                            end
-                                        end
-                                    end
-                                end
-                                if FXSword ~= "" and not SlashFound and type(Args[1]) == "string" then
-                                    Args[1] = Skin_State.SlashName
-                                end
-                                if FXSword ~= "" and not SwordFound and type(Args[3]) == "string" then
-                                    Args[3] = FXSword
-                                end
-                            end
-                            if setthreadidentity then pcall(setthreadidentity, 2) end
-                            pcall(TargetFunc, unpack(Args))
-                        end
-                        Skin_State.HookedFuncs[OurFunc] = true
-                        local Entry = { Orig = Connection, OrigFn = Func, WrapFn = OurFunc }
-                        Entry.Wrap = VMaxTrack(Remote.OnClientEvent:Connect(OurFunc))
-                        Skin_State.Installed[RemoteName] = Skin_State.Installed[RemoteName] or {}
-                        table.insert(Skin_State.Installed[RemoteName], Entry)
-                    end
-                end
-            end
-        end
-    end
-end
-
-local function BindSkinCharacterWatchers()
-    if Skin_State.ConnEquipAttr then
-        Skin_State.ConnEquipAttr:Disconnect()
-        Skin_State.ConnEquipAttr = nil
-    end
-    local char = LocalPlayer.Character
-    if char then
-        Skin_State.ConnEquipAttr = VMaxTrack(char:GetAttributeChangedSignal("CurrentlyEquippedSword"):Connect(function()
-            if not Skin_State.Enabled or Skin_State.ApplyingSword or Skin_State.SwordModel == "" then return end
-            local cur = char:GetAttribute("CurrentlyEquippedSword")
-            if cur ~= Skin_State.SwordModel then
-                task.defer(function()
-                    if Skin_State.Enabled and not Skin_State.ApplyingSword and LocalPlayer.Character == char then
-                        Skin_Set_Sword()
-                    end
-                end)
-            end
-        end))
-    end
-end
-
-local function Skin_Initialize()
-    if Skin_State.Initialized then
-        Skin_Hook_Remotes()
-        BindSkinCharacterWatchers()
-        return
-    end
-    Skin_State.Initialized = true
-    pcall(function()
-        local Renderer = Achaotic_SwordInstances or require(ReplicatedStorage:WaitForChild("Shared", 5):WaitForChild("ReplicatedInstances", 5):WaitForChild("Swords", 5))
-        Skin_State.Renderer = Renderer
-        Achaotic_SwordInstances = Achaotic_SwordInstances or Renderer
-    end)
-
-    task.spawn(function()
-        local Attempts = 0
-        while not Skin_State.Controller and Attempts < 25 do
-            task.wait(0.25)
-            Attempts += 1
-            if type(getconnections) == "function" then
-                local OK2, Conns = pcall(getconnections, ReplicatedStorage.Remotes.FireSwordInfo.OnClientEvent)
-                if OK2 and Conns then
-                    for _, Connection in ipairs(Conns) do
-                        if Connection.Function and type(islclosure) == "function" and islclosure(Connection.Function) then
-                            local OK3, Ups = pcall(getupvalues, Connection.Function)
-                            if OK3 and #Ups == 1 and type(Ups[1]) == "table" then
-                                Skin_State.Controller = Ups[1]
-                                break
-                            end
-                        end
-                    end
-                end
-            end
-        end
-    end)
-
-    Skin_Hook_Remotes()
-    BindSkinCharacterWatchers()
-
-    if not Skin_State.ConnCharAdded then
-        Skin_State.ConnCharAdded = VMaxTrack(LocalPlayer.CharacterAdded:Connect(function()
-            task.wait(0.6)
-            BindSkinCharacterWatchers()
-            if Skin_State.Enabled and Skin_State.SwordModel ~= "" then
-                Skin_Refresh_Slash()
-                Skin_Set_Sword()
-            end
-        end))
-    end
-end
-
-local function Skin_Uninstall()
-    Skin_State.Enabled = false
-    if Skin_State.ConnEquipAttr then
-        pcall(function() Skin_State.ConnEquipAttr:Disconnect() end)
-        Skin_State.ConnEquipAttr = nil
-    end
-    if Skin_State.ConnCharAdded then
-        pcall(function() Skin_State.ConnCharAdded:Disconnect() end)
-        Skin_State.ConnCharAdded = nil
-    end
-    for _, Entries in pairs(Skin_State.Installed) do
-        for _, Entry in ipairs(Entries) do
-            pcall(function()
-                if Entry.Wrap then Entry.Wrap:Disconnect() end
-            end)
-            pcall(function()
-                if Entry.Orig then Entry.Orig:Enable() end
-            end)
-            Skin_State.HookedFuncs[Entry.OrigFn] = nil
-            Skin_State.HookedFuncs[Entry.WrapFn] = nil
-        end
-    end
-    Skin_State.Installed = {}
-    Skin_State.HookedFuncs = {}
-    Skin_State.Initialized = false
-    Skin_State.Controller = nil
-    Skin_State.SwordModel = ""
-    Skin_State.SwordAnimations = ""
-    Skin_State.SwordFX = ""
-end
-
-local function Sync_Skin_Changer(enabled, swordName)
-    if enabled ~= nil then
-        Skin_State.Enabled = enabled and true or false
-    end
-    if swordName ~= nil then
-        local Name = tostring(swordName or "")
-        if Name ~= "" then
-            Skin_State.SwordModel = Name
-            Skin_State.SwordAnimations = Name
-            Skin_State.SwordFX = Name
-            Skin_Refresh_Slash()
-        end
-    end
-    if Skin_State.Enabled then
-        Skin_Initialize()
-        if Skin_State.SwordModel ~= "" then
-            task.defer(function()
-                Skin_Refresh_Slash()
-                Skin_Set_Sword()
-            end)
-        end
-    end
-end
-
-local SwordChanger = {
-    enabled = false,
-    swordName = "",
-    originalSword = nil,
-}
-
--- The game tags the sword model it actually equipped with _equippedSword and
--- its name is what the player sees. SwordSkins.CurrentlySelected is only
--- inventory data and can disagree with the equipped sword, so it is never used
--- as the restore target.
-local function GetEquippedSwordName()
-    local char = LocalPlayer.Character
-    if not char then return nil end
-    local ok, models = pcall(function()
-        return char:QueryDescendants(">Model[$_equippedSword]")
-    end)
-    if ok and type(models) == "table" then
-        for _, model in ipairs(models) do
-            if model and type(model.Name) == "string" and model.Name ~= "" then
-                return model.Name
-            end
-        end
-    end
-    local attr = char:GetAttribute("CurrentlyEquippedSword")
-    if type(attr) == "string" and attr ~= "" then
-        return attr
-    end
-    local controller = Skin_State.Controller
-    local current = controller and controller.CharacterSword
-    if type(current) == "string" and current ~= "" then
-        return current
-    end
-    return nil
-end
-
-local function GetOriginalSwordName()
-    local spoofed = _G._417_swordSpoofed
-    local equipped = GetEquippedSwordName()
-    if type(equipped) == "string" and equipped ~= "" and equipped ~= spoofed then
-        return equipped
-    end
-    local cached = _G._417_swordOriginal
-    if type(cached) == "string" and cached ~= "" and cached ~= spoofed then
-        return cached
-    end
-    return nil
-end
-
-EnableSwordChanger = function(name)
-    if type(name) ~= "string" or name == "" then return end
-    if SwordChanger.enabled and SwordChanger.swordName == name then return end
-    if not SwordChanger.enabled then
-        local original = GetOriginalSwordName()
-        if not original then
-            SwordChanger.swordName = name
-            task.spawn(function()
-                for _ = 1, 40 do
-                    task.wait(0.25)
-                    if SwordChanger.enabled or SwordChanger.swordName ~= name then return end
-                    local retryOriginal = GetOriginalSwordName()
-                    if retryOriginal then
-                        SwordChanger.originalSword = retryOriginal
-                        _G._417_swordOriginal = retryOriginal
-                        SwordChanger.enabled = true
-                        Sync_Skin_Changer(true, name)
-                        return
-                    end
-                end
-                if SwordChanger.swordName == name then SwordChanger.swordName = "" end
-            end)
-            return
-        end
-        SwordChanger.originalSword = original
-        _G._417_swordOriginal = original
-    end
-    SwordChanger.enabled = true
-    SwordChanger.swordName = name
-    task.spawn(function()
-        if SwordChanger.enabled and SwordChanger.swordName == name then
-            Sync_Skin_Changer(true, name)
-        end
-    end)
-end
-
-DisableSwordChanger = function()
-    local wasEnabled = SwordChanger.enabled
-    local restore = SwordChanger.originalSword or _G._417_swordOriginal
-    if type(restore) ~= "string" or restore == "" then restore = nil end
-    local hadPending = restore ~= nil
-    SwordChanger.enabled = false
-    Sync_Skin_Changer(false, nil)
-    if (wasEnabled or hadPending) and restore and restore ~= "" then
-        local char = LocalPlayer.Character
-        if char then
-            Skin_State.ApplyingSword = true
-            pcall(function()
-                if Achaotic_SwordInstances and type(Achaotic_SwordInstances.EquipSwordTo) == "function" then
-                    Achaotic_SwordInstances:EquipSwordTo(char, restore)
-                end
-                char:SetAttribute("CurrentlyEquippedSword", restore)
-                local rem = ReplicatedStorage.Remotes:FindFirstChild("FireSwordInfo")
-                if rem and rem:IsA("RemoteEvent") then
-                    rem:FireServer(restore)
-                end
-                _G._417_swordOriginal = nil
-                _G._417_swordSpoofed = nil
-            end)
-            Skin_State.ApplyingSword = false
-        else
-            _G._417_swordOriginal = restore
-        end
-    else
-        _G._417_swordOriginal = nil
-        _G._417_swordSpoofed = nil
-    end
-    SwordChanger.swordName = ""
-    SwordChanger.originalSword = nil
-    Skin_Uninstall()
-end
-
-_G._417_disableSwordChanger = DisableSwordChanger
-_G._417_enableSwordChanger = EnableSwordChanger
-RegisterCleanup(DisableSwordChanger)
-
-local ExplosionChanger = {
-    enabled = false,
-    name = "",
-    module = nil,
-    original = nil,
-    hook = nil,
-    prefetchTried = {},
-}
-
-local function Explosion_GetModule()
-    if ExplosionChanger.module then return ExplosionChanger.module end
-    local ok, mod = pcall(function()
-        local old = (getthreadidentity and getthreadidentity()) or 2
-        if setthreadidentity then pcall(setthreadidentity, 2) end
-        local m = require(ReplicatedStorage.Controllers.VFXController)
-        if setthreadidentity then pcall(setthreadidentity, old) end
-        return m
-    end)
-    if ok and type(mod) == "table" and type(mod.PlayExplosion) == "function" then
-        ExplosionChanger.module = mod
-        return mod
-    end
-    return nil
-end
-
-local function Explosion_IsLocal(a, k)
-    local char = LocalPlayer.Character
-    if a ~= nil then
-        return a == LocalPlayer or a == char
-    end
-    return k ~= nil and k == char
-end
-
-local function Explosion_InstallHook()
-    local mod = Explosion_GetModule()
-    if not mod then return false end
-    if ExplosionChanger.original then return true end
-    ExplosionChanger.original = mod.PlayExplosion
-    ExplosionChanger.hook = function(l, K, p, E, k, a, d, ...)
-        local original = ExplosionChanger.original
-        if not original then return end
-        local chosen = ExplosionChanger.name
-        if ExplosionChanger.enabled and chosen ~= "" and chosen ~= K and Explosion_IsLocal(a, k) then
-            return original(l, chosen, p, E, k, a, d, ...)
-        end
-        return original(l, K, p, E, k, a, d, ...)
-    end
-    mod.PlayExplosion = ExplosionChanger.hook
-    return true
-end
-
-local function Explosion_ResolveName(raw)
-    if type(raw) ~= "string" or raw == "" then return nil end
-    local list = {}
-    local misc = ReplicatedStorage:FindFirstChild("Misc")
-    local data = misc and misc:FindFirstChild("DataExplosions")
-    if data then
-        for _, child in ipairs(data:GetChildren()) do
-            list[#list + 1] = child.Name
-        end
-    end
-    if #list == 0 then return raw end
-    local lower = raw:lower()
-    for _, name in ipairs(list) do
-        if name:lower() == lower then return name end
-    end
-    for _, name in ipairs(list) do
-        if name:lower():find(lower, 1, true) then return name end
-    end
-    return nil
-end
-
-local function Explosion_Prefetch(name)
-    if name == "" or ExplosionChanger.prefetchTried[name] then return end
-    ExplosionChanger.prefetchTried[name] = true
-    task.spawn(function()
-        local ok = pcall(function()
-            local old = (getthreadidentity and getthreadidentity()) or 2
-            if setthreadidentity then pcall(setthreadidentity, 2) end
-            local mod = require(ReplicatedStorage.Shared.ReplicatedInstances.Explosions)
-            if setthreadidentity then pcall(setthreadidentity, old) end
-            if type(mod) == "table" and type(mod.GetInstance) == "function" then
-                mod:GetInstance(name)
-            end
-        end)
-        if not ok then ExplosionChanger.prefetchTried[name] = nil end
-    end)
-end
-
-EnableExplosionChanger = function(name)
-    if type(name) ~= "string" or name == "" then return false end
-    local resolved = Explosion_ResolveName(name)
-    if not resolved then return false end
-    name = resolved
-    if ExplosionChanger.enabled and ExplosionChanger.name == name then return true end
-    ExplosionChanger.enabled = true
-    ExplosionChanger.name = name
-    Explosion_Prefetch(name)
-    task.spawn(function()
-        for _ = 1, 20 do
-            if not ExplosionChanger.enabled or ExplosionChanger.name ~= name then return end
-            if Explosion_InstallHook() then return end
-            task.wait(0.5)
-        end
-    end)
-    return true
-end
-
-DisableExplosionChanger = function()
-    ExplosionChanger.enabled = false
-    ExplosionChanger.name = ""
-    local mod = ExplosionChanger.module
-    if mod and ExplosionChanger.hook and mod.PlayExplosion == ExplosionChanger.hook then
-        mod.PlayExplosion = ExplosionChanger.original
-    end
-    ExplosionChanger.original = nil
-    ExplosionChanger.hook = nil
-end
-
-_G._417_explosionChanger = ExplosionChanger
-_G._417_enableExplosion = EnableExplosionChanger
-_G._417_disableExplosion = DisableExplosionChanger
-RegisterCleanup(DisableExplosionChanger)
-
-HatSpoofer = {
-    enabled = false,
-    accessoryId = nil,
-    connCharAdded = nil,
-}
-
-local function ParseAccessoryId(raw)
-    local str = tostring(raw or ""):match("^%s*(.-)%s*$")
-    if str == "" then return nil end
-    local idStr = str:match("(%d+)")
-    return idStr and tonumber(idStr) or nil
-end
-
-local function WeldHatToCharacter(accessory, character)
-    if not accessory or not character then return end
-    local handle = accessory:FindFirstChild("Handle")
-    if not handle or not handle:IsA("BasePart") then return end
-
-    handle.Anchored = false
-    handle.CanCollide = false
-    handle.Massless = true
-
-    for _, child in ipairs(handle:GetChildren()) do
-        if child:IsA("Weld") or child:IsA("WeldConstraint") or child:IsA("Motor6D") then
-            child:Destroy()
-        end
-    end
-
-    local attachment = handle:FindFirstChildOfClass("Attachment")
-    if attachment then
-        local targetAtt = character:FindFirstChild(attachment.Name, true)
-        if targetAtt and targetAtt:IsA("Attachment") and targetAtt.Parent and targetAtt.Parent:IsA("BasePart") then
-            local weld = Instance.new("Weld")
-            weld.Name = "VMax_HatWeld"
-            weld.Part0 = handle
-            weld.Part1 = targetAtt.Parent
-            weld.C0 = attachment.CFrame
-            weld.C1 = targetAtt.CFrame
-            weld.Parent = handle
-            return
-        end
-    end
-
-    local head = character:FindFirstChild("Head")
-    if head and head:IsA("BasePart") then
-        local weld = Instance.new("Weld")
-        weld.Name = "VMax_HatWeld"
-        weld.Part0 = handle
-        weld.Part1 = head
-        weld.C0 = CFrame.new(0, -0.55, 0)
-        weld.Parent = handle
-    end
-end
-
-local function ClearSpoofedHats(character)
-    if not character then return end
-    for _, child in ipairs(character:GetChildren()) do
-        if child:IsA("Accoutrement") and child:GetAttribute("VMaxSpoofedHat") then
-            child:Destroy()
-        end
-    end
-end
-
-local function LoadAccessoryFromId(assetId)
-    local loaded = nil
-    pcall(function()
-        if InsertService and type(InsertService.LoadLocalAsset) == "function" then
-            loaded = InsertService:LoadLocalAsset("rbxassetid://" .. tostring(assetId))
-        end
-    end)
-    if not loaded then
-        pcall(function()
-            if InsertService and type(InsertService.LoadAsset) == "function" then
-                loaded = InsertService:LoadAsset(tonumber(assetId))
-            end
-        end)
-    end
-    if not loaded then return nil end
-
-    if loaded:IsA("Accoutrement") then
-        return loaded
-    end
-
-    local found = loaded:FindFirstChildWhichIsA("Accoutrement", true)
-    if found then
-        local cloned = found:Clone()
-        loaded:Destroy()
-        return cloned
-    end
-
-    loaded:Destroy()
-    return nil
-end
-
-ApplyHatAccessory = function(character, assetId)
-    if not character or not assetId then return false end
-    local hum = character:FindFirstChildOfClass("Humanoid")
-    if not hum or hum.Health <= 0 then return false end
-
-    ClearSpoofedHats(character)
-
-    local acc = LoadAccessoryFromId(assetId)
-    if not acc then return false end
-
-    acc.Name = "VMax_Hat_" .. tostring(assetId)
-    acc:SetAttribute("VMaxSpoofedHat", true)
-
-    pcall(function()
-        hum:AddAccessory(acc)
-    end)
-    if acc.Parent ~= character then
-        acc.Parent = character
-    end
-    WeldHatToCharacter(acc, character)
-    return true
-end
-
-EnableHatSpoofer = function(rawId, notifyOnSuccess)
-    local id = ParseAccessoryId(rawId)
-    if not id then
-        if notifyOnSuccess then
-            Notify("v-max xtreme red", "Enter a valid Hat Accessory ID first.", 4)
-        end
-        return false
-    end
-
-    HatSpoofer.enabled = true
-    HatSpoofer.accessoryId = id
-    config.hat_spoofer = true
-    config.hat_accessory_id = tostring(id)
-
-    local okApplied = false
-    if not HatSpoofer.connCharAdded then
-        HatSpoofer.connCharAdded = VMaxTrack(LocalPlayer.CharacterAdded:Connect(function(char)
-            task.wait(0.4)
-            if HatSpoofer.enabled and HatSpoofer.accessoryId then
-                ApplyHatAccessory(char, HatSpoofer.accessoryId)
-            end
-        end))
-    end
-
-    task.spawn(function()
-        if LocalPlayer.Character then
-            okApplied = ApplyHatAccessory(LocalPlayer.Character, id)
-        end
-        if notifyOnSuccess then
-            if okApplied then
-                Notify("v-max xtreme red", "equipped hat ID: " .. tostring(id), 3)
-            else
-                Notify("v-max xtreme red", "could not load accessory ID " .. tostring(id) .. ".", 4)
-            end
-        end
-    end)
-end
-
-DisableHatSpoofer = function()
-    HatSpoofer.enabled = false
-    config.hat_spoofer = false
-    if HatSpoofer.connCharAdded then
-        HatSpoofer.connCharAdded:Disconnect()
-        HatSpoofer.connCharAdded = nil
-    end
-    if LocalPlayer.Character then
-        ClearSpoofedHats(LocalPlayer.Character)
-    end
-end
-RegisterCleanup(DisableHatSpoofer)
-
-local WinstreakSpoofer = {
-    enabled = false,
-    updating = false,
-    value = nil,
-    connText = nil,
-    connEnabled = nil,
-    connChar = nil,
-    originalText = nil,
-    originalIcon = nil,
-    originalEnabled = nil,
-}
-
-local function ApplyWinstreakFormat(iconObj, valueObj, streakStr)
-    local num = tonumber(streakStr)
-    if iconObj then
-        iconObj.Image = (num and num >= 10) and "rbxassetid://75598166115655" or "rbxassetid://89658127170771"
-    end
-    if valueObj then
-        valueObj.Text = string.format("<b><stroke color='rgb(0, 0, 0)' thickness='2'>%s</stroke></b>", streakStr)
-    end
-end
-
-local function DisconnectWinstreakDisplayHooks()
-    if WinstreakSpoofer.connText then
-        WinstreakSpoofer.connText:Disconnect()
-        WinstreakSpoofer.connText = nil
-    end
-    if WinstreakSpoofer.connEnabled then
-        WinstreakSpoofer.connEnabled:Disconnect()
-        WinstreakSpoofer.connEnabled = nil
-    end
-end
-
-UpdateWinstreakDisplay = function()
-    if not WinstreakSpoofer.enabled then return end
-    local streakStr = tostring(config.spoof_winstreak or "1")
-    if streakStr == "" then streakStr = "1" end
-    WinstreakSpoofer.value = streakStr
-
-    local char = LocalPlayer.Character
-    if not char then return end
-    local display = char:FindFirstChild("WinStreakDisplay")
-    if not display then return end
-    local main = display:FindFirstChild("Main")
-    if not main then return end
-    local icon = main:FindFirstChild("Icon")
-    local valueLbl = main:FindFirstChild("Value")
-    if not icon or not valueLbl then return end
-
-    if WinstreakSpoofer.originalEnabled == nil then
-        WinstreakSpoofer.originalEnabled = display.Enabled
-    end
-    if not WinstreakSpoofer.originalText or WinstreakSpoofer.originalText == "" then
-        WinstreakSpoofer.originalText = valueLbl.Text
-    end
-    if not WinstreakSpoofer.originalIcon or WinstreakSpoofer.originalIcon == "" then
-        WinstreakSpoofer.originalIcon = icon.Image
-    end
-
-    WinstreakSpoofer.updating = true
-    ApplyWinstreakFormat(icon, valueLbl, streakStr)
-    display.Enabled = true
-    WinstreakSpoofer.updating = false
-
-    DisconnectWinstreakDisplayHooks()
-
-    WinstreakSpoofer.connText = VMaxTrack(valueLbl:GetPropertyChangedSignal("Text"):Connect(function()
-        if not WinstreakSpoofer.enabled or WinstreakSpoofer.updating then return end
-        WinstreakSpoofer.originalText = valueLbl.Text
-        WinstreakSpoofer.updating = true
-        local currentStreak = tostring(config.spoof_winstreak or "1")
-        if currentStreak == "" then currentStreak = "1" end
-        ApplyWinstreakFormat(icon, valueLbl, currentStreak)
-        WinstreakSpoofer.updating = false
-    end))
-
-    WinstreakSpoofer.connEnabled = VMaxTrack(display:GetPropertyChangedSignal("Enabled"):Connect(function()
-        if not WinstreakSpoofer.enabled or WinstreakSpoofer.updating then return end
-        WinstreakSpoofer.originalEnabled = display.Enabled
-        WinstreakSpoofer.updating = true
-        display.Enabled = true
-        WinstreakSpoofer.updating = false
-    end))
-end
-
-EnableWinstreakSpoofer = function()
-    WinstreakSpoofer.enabled = true
-    if not WinstreakSpoofer.connChar then
-        WinstreakSpoofer.connChar = VMaxTrack(LocalPlayer.CharacterAdded:Connect(function()
-            WinstreakSpoofer.originalText = nil
-            WinstreakSpoofer.originalIcon = nil
-            WinstreakSpoofer.originalEnabled = nil
-            DisconnectWinstreakDisplayHooks()
-            task.delay(1.2, function()
-                if WinstreakSpoofer.enabled then
-                    pcall(UpdateWinstreakDisplay)
-                end
-            end)
-        end))
-    end
-    pcall(UpdateWinstreakDisplay)
-    if LocalPlayer.Character and not LocalPlayer.Character:FindFirstChild("WinStreakDisplay") then
-        task.delay(1.2, function()
-            if WinstreakSpoofer.enabled then
-                pcall(UpdateWinstreakDisplay)
-            end
-        end)
-    end
-end
-
-DisableWinstreakSpoofer = function()
-    WinstreakSpoofer.enabled = false
-    WinstreakSpoofer.value = nil
-    if WinstreakSpoofer.connChar then
-        WinstreakSpoofer.connChar:Disconnect()
-        WinstreakSpoofer.connChar = nil
-    end
-    DisconnectWinstreakDisplayHooks()
-
-    local char = LocalPlayer.Character
-    if char then
-        local display = char:FindFirstChild("WinStreakDisplay")
-        if display then
-            WinstreakSpoofer.updating = true
-            local main = display:FindFirstChild("Main")
-            if main then
-                local icon = main:FindFirstChild("Icon")
-                local valueLbl = main:FindFirstChild("Value")
-                if icon and WinstreakSpoofer.originalIcon and WinstreakSpoofer.originalIcon ~= "" then
-                    icon.Image = WinstreakSpoofer.originalIcon
-                end
-                if valueLbl and WinstreakSpoofer.originalText and WinstreakSpoofer.originalText ~= "" then
-                    valueLbl.Text = WinstreakSpoofer.originalText
-                end
-            end
-            if WinstreakSpoofer.originalEnabled ~= nil then
-                display.Enabled = WinstreakSpoofer.originalEnabled
-            end
-            WinstreakSpoofer.updating = false
-        end
-    end
-
-    WinstreakSpoofer.originalText = nil
-    WinstreakSpoofer.originalIcon = nil
-    WinstreakSpoofer.originalEnabled = nil
-end
-RegisterCleanup(DisableWinstreakSpoofer)
-
-local PlayerCosmeticsCleanup = {}
-
-local function GetPersistedCosmetics()
-    local store = _G._417_cosmeticsCleanup
-    if type(store) ~= "table" then
-        store = setmetatable({}, { __mode = "k" })
-        _G._417_cosmeticsCleanup = store
-    end
-    return store
-end
-
-local function SaveOriginalMeshes(char)
-    local rightLeg = char:FindFirstChild("RightLeg") or char:FindFirstChild("Right Leg")
-    if not rightLeg then return end
-    local store = GetPersistedCosmetics()
-    if store[char] and store[char].rightLegChildren then
-        PlayerCosmeticsCleanup[char] = store[char]
-        return
-    end
-    if not PlayerCosmeticsCleanup[char] then PlayerCosmeticsCleanup[char] = {} end
-    if not PlayerCosmeticsCleanup[char].rightLegChildren then
-        PlayerCosmeticsCleanup[char].rightLegChildren = {}
-        for _, child in ipairs(rightLeg:GetChildren()) do
-            if child:IsA("SpecialMesh") then
-                table.insert(PlayerCosmeticsCleanup[char].rightLegChildren, {
-                    MeshId = child.MeshId,
-                    TextureId = child.TextureId,
-                    Scale = child.Scale,
-                })
-            end
-        end
-        store[char] = PlayerCosmeticsCleanup[char]
-    end
-end
-
-local function ApplyKorbloxMesh(char)
-    local rightLeg = char:FindFirstChild("RightLeg") or char:FindFirstChild("Right Leg")
-    if not rightLeg then return end
-    for _, child in ipairs(rightLeg:GetChildren()) do
-        if child:IsA("SpecialMesh") then child:Destroy() end
-    end
-    local mesh = Instance.new("SpecialMesh")
-    mesh.MeshId = "rbxassetid://101851696"
-    mesh.TextureId = "rbxassetid://115727863"
-    mesh.Scale = Vector3.new(1, 1, 1)
-    mesh.Parent = rightLeg
-end
-
-local function RestoreOriginalMeshes(char)
-    local rightLeg = char:FindFirstChild("RightLeg") or char:FindFirstChild("Right Leg")
-    if not rightLeg then return end
-    for _, child in ipairs(rightLeg:GetChildren()) do
-        if child:IsA("SpecialMesh") then child:Destroy() end
-    end
-    local entry = PlayerCosmeticsCleanup[char] or GetPersistedCosmetics()[char]
-    if entry and entry.rightLegChildren then
-        for _, data in ipairs(entry.rightLegChildren) do
-            local mesh = Instance.new("SpecialMesh")
-            mesh.MeshId = data.MeshId
-            mesh.TextureId = data.TextureId
-            mesh.Scale = data.Scale
-            mesh.Parent = rightLeg
-        end
-    end
-end
-
-local function ApplyHeadlessMesh(char)
-    local head = char:FindFirstChild("Head")
-    if not head then return end
-    head.Transparency = 1
-    for _, child in ipairs(head:GetChildren()) do
-        if child:IsA("Decal") then child.Transparency = 1 end
-    end
-end
-
-local function RestoreHead(char)
-    local head = char:FindFirstChild("Head")
-    if not head then return end
-    head.Transparency = 0
-    for _, child in ipairs(head:GetChildren()) do
-        if child:IsA("Decal") then child.Transparency = 0 end
-    end
-end
-
-UpdateKorbloxHeadless = function(char)
-    if not char then return end
-    SaveOriginalMeshes(char)
-    if config.optim.korblox then ApplyKorbloxMesh(char) else RestoreOriginalMeshes(char) end
-    if config.optim.headless then ApplyHeadlessMesh(char) else RestoreHead(char) end
-end
-
-local function ResetKorbloxHeadless()
-    local char = LocalPlayer.Character
-    if not char then return end
-    pcall(RestoreOriginalMeshes, char)
-    pcall(RestoreHead, char)
-end
-RegisterCleanup(ResetKorbloxHeadless)
-
-if LocalPlayer.Character then UpdateKorbloxHeadless(LocalPlayer.Character) end
-VMaxTrack(LocalPlayer.CharacterAdded:Connect(function(newChar)
-    local store = GetPersistedCosmetics()
-    for oldChar in pairs(PlayerCosmeticsCleanup) do
-        if oldChar ~= newChar then
-            PlayerCosmeticsCleanup[oldChar] = nil
-            store[oldChar] = nil
-        end
-    end
-    task.delay(0.5, function() UpdateKorbloxHeadless(newChar) end)
-    VMaxTrack(newChar.Destroying:Connect(function()
-        PlayerCosmeticsCleanup[newChar] = nil
-        store[newChar] = nil
-    end))
-end))
-
-do
-    local Ignored_VFX = {
-        "BallEmit","Upgrade","Arch2","MaxHook","Wave","Totem","TotemRange",
-        "InfinityFX","maxTransmission","transmissionpart","Tornado","Barrier",
-        "GUARDIAN_DRAGON","DRAGON_POSITIONER","SpiritDeflect","Vanity",
-        "Platform","Swap","MaxBlink","dash","Summon","FinisherCameraRig",
-    }
-    local Ignored_VFX_Set = {}
-    for _, name in ipairs(Ignored_VFX) do Ignored_VFX_Set[name] = true end
-
-    local noRenderClasses = {
-        ParticleEmitter = true, Beam = true, Trail = true, Smoke = true, Fire = true, Sparkles = true,
-        PointLight = true, SpotLight = true, SurfaceLight = true,
-        Decal = true, Texture = true, SurfaceGui = true, BillboardGui = true,
-    }
-    local noRenderPartRoots = {
-        "Workspace.Spawn.Limited",
-        "Workspace.Spawn.ItemDuelsNPC",
-        "Workspace.Spawn.AFK",
-        "Workspace.Spawn.GroupCrate",
-        "Workspace.Spawn.Portal",
-        "Workspace.Spawn.ExplosionCratesSign",
-        "Workspace.Spawn.SwordCratesSign",
-        "Workspace.Spawn.MenuRings",
-        "Workspace.Spawn.Spinnyy",
-        "Workspace.Leaderboards",
-        "Workspace.Rhythm.Runtime.Map.Decoration",
-        "Workspace.Rhythm.Runtime.Map.Visuals",
-        "Workspace.Rhythm.Track",
-    }
-    local noRenderCache = _G._417_noRenderCache
-    if not noRenderCache then
-        noRenderCache = setmetatable({}, { __mode = "k" })
-        _G._417_noRenderCache = noRenderCache
-    end
-    local noRenderConn = nil
-    local noRenderSweepConn = nil
-    local noRenderActive = false
-
-    local function noRenderRestore()
-        for inst, props in pairs(noRenderCache) do
-            pcall(function()
-                for prop, value in pairs(props) do
-                    inst[prop] = value
-                end
-            end)
-        end
-        table.clear(noRenderCache)
-    end
-
-    local function noRenderProtected(inst)
-        local node = inst
-        while node and node ~= workspace do
-            local name = node.Name
-            if Ignored_VFX_Set[name] then return true end
-            if name:find("PortalFor_", 1, true) or name:find("WaypointFor_", 1, true) then return true end
-            if node:IsA("Model") and Players:GetPlayerFromCharacter(node) then return true end
-            node = node.Parent
-        end
-        if inst:IsDescendantOf(BallsFolder) then return true end
-        if cachedTrainingBalls and inst:IsDescendantOf(cachedTrainingBalls) then return true end
-        return false
-    end
-
-    local function noRenderSave(inst, prop, value)
-        local props = noRenderCache[inst]
-        if not props then
-            props = {}
-            noRenderCache[inst] = props
-        end
-        if props[prop] == nil then
-            props[prop] = inst[prop]
-        end
-        pcall(function() inst[prop] = value end)
-    end
-
-    local function noRenderApply(inst)
-        if not noRenderActive then return end
-        if inst:IsA("BasePart") then
-            local full = inst:GetFullName()
-            for _, root in ipairs(noRenderPartRoots) do
-                if full == root or full:sub(1, #root + 1) == root .. "." then
-                    noRenderSave(inst, "LocalTransparencyModifier", 1)
-                    break
-                end
-            end
-            return
-        end
-        if not noRenderClasses[inst.ClassName] then return end
-        if noRenderProtected(inst) then return end
-        if inst:IsA("ParticleEmitter") or inst:IsA("Beam") or inst:IsA("Trail")
-            or inst:IsA("Smoke") or inst:IsA("Fire") or inst:IsA("Sparkles") then
-            noRenderSave(inst, "Enabled", false)
-            if inst:IsA("ParticleEmitter") or inst:IsA("Beam") or inst:IsA("Trail") then
-                noRenderSave(inst, "Transparency", NumberSequence.new(1))
-            end
-            if inst:IsA("ParticleEmitter") then pcall(function() inst:Clear() end) end
-        elseif inst:IsA("PointLight") or inst:IsA("SpotLight") or inst:IsA("SurfaceLight") then
-            noRenderSave(inst, "Enabled", false)
-        elseif inst:IsA("Decal") or inst:IsA("Texture") then
-            noRenderSave(inst, "Transparency", 1)
-        elseif inst:IsA("SurfaceGui") or inst:IsA("BillboardGui") then
-            noRenderSave(inst, "Enabled", false)
-        end
-    end
-
-    StartNoRender = function()
-        if noRenderActive then return end
-        noRenderActive = true
-        pcall(function()
-            local fx = LocalPlayer:FindFirstChild("PlayerScripts")
-                and LocalPlayer.PlayerScripts:FindFirstChild("EffectScripts")
-                and LocalPlayer.PlayerScripts.EffectScripts:FindFirstChild("ClientFX")
-            if fx then fx.Disabled = true end
-        end)
-        for _, inst in ipairs(workspace:GetDescendants()) do
-            noRenderApply(inst)
-        end
-        noRenderSweepConn = VMaxTrack(workspace.DescendantAdded:Connect(noRenderApply))
-        if RuntimeFolder then
-            for _, child in ipairs(RuntimeFolder:GetChildren()) do
-                local cname = child.Name
-                if not (cname:find("PortalFor_", 1, true) or cname:find("WaypointFor_", 1, true) or Ignored_VFX_Set[cname]) then
-                    pcall(function() Debris:AddItem(child, 0) end)
-                end
-            end
-            noRenderConn = VMaxTrack(RuntimeFolder.ChildAdded:Connect(function(child)
-                if not noRenderActive then return end
-                local cname = child.Name
-                if cname:find("PortalFor_", 1, true) or cname:find("WaypointFor_", 1, true) then return end
-                if Ignored_VFX_Set[cname] then return end
-                pcall(function() Debris:AddItem(child, 0) end)
-            end))
-        end
-    end
-
-    StopNoRender = function()
-        if not noRenderActive then return end
-        noRenderActive = false
-        if noRenderConn then noRenderConn:Disconnect() noRenderConn = nil end
-        if noRenderSweepConn then noRenderSweepConn:Disconnect() noRenderSweepConn = nil end
-        noRenderRestore()
-        pcall(function()
-            local fx = LocalPlayer:FindFirstChild("PlayerScripts")
-                and LocalPlayer.PlayerScripts:FindFirstChild("EffectScripts")
-                and LocalPlayer.PlayerScripts.EffectScripts:FindFirstChild("ClientFX")
-            if fx then fx.Disabled = false end
-        end)
-    end
-end
-
-local savedLightingState = _G._417_lightingState
-local disabledEffectsCache = _G._417_disabledEffectsCache
-if type(savedLightingState) ~= "table" then savedLightingState = nil end
-if type(disabledEffectsCache) ~= "table" then disabledEffectsCache = {} end
-_G._417_lightingState = savedLightingState
-_G._417_disabledEffectsCache = disabledEffectsCache
-local fpsBoostActive = false
-
-local function CaptureLightingOnce()
-    if savedLightingState then return end
-    pcall(function()
-        savedLightingState = {
-            GlobalShadows = Lighting.GlobalShadows,
-            EnvironmentSpecularScale = Lighting.EnvironmentSpecularScale,
-            EnvironmentDiffuseScale = Lighting.EnvironmentDiffuseScale,
-            Ambient = Lighting.Ambient,
-            OutdoorAmbient = Lighting.OutdoorAmbient,
-            ColorShift_Top = Lighting.ColorShift_Top,
-            ColorShift_Bottom = Lighting.ColorShift_Bottom,
-        }
-        for _, child in ipairs(Lighting:GetChildren()) do
-            if child:IsA("PostEffect") or child:IsA("Atmosphere") then
-                disabledEffectsCache[child] = child.Enabled
-            end
-        end
-        _G._417_lightingState = savedLightingState
-        _G._417_disabledEffectsCache = disabledEffectsCache
-    end)
-end
-
-ApplyFPSBoost = function(enabled)
-    config.optim.fpsBoost = enabled
-    if enabled then
-        fpsBoostActive = true
-        CaptureLightingOnce()
-        pcall(function()
-            Lighting.GlobalShadows = false
-            Lighting.EnvironmentSpecularScale = 0
-            Lighting.EnvironmentDiffuseScale = 0
-            workspace.Terrain.WaterWaveSize = 0
-            workspace.Terrain.WaterWaveSpeed = 0
-            for eff in pairs(disabledEffectsCache) do
-                if eff and eff.Parent then
-                    eff.Enabled = false
-                end
-            end
-        end)
-        pcall(function()
-            if settings then
-                local rs = settings():FindFirstChild("Rendering")
-                if rs then
-                    rs.QualityLevel = Enum.QualityLevel.Level01
-                    rs.MeshPartDetailLevel = Enum.MeshPartDetailLevel.DistanceBased
-                end
-            end
-        end)
-    else
-        fpsBoostActive = false
-        if savedLightingState then
-            pcall(function()
-                Lighting.GlobalShadows = savedLightingState.GlobalShadows
-                Lighting.EnvironmentSpecularScale = savedLightingState.EnvironmentSpecularScale
-                Lighting.EnvironmentDiffuseScale = savedLightingState.EnvironmentDiffuseScale
-                Lighting.Ambient = savedLightingState.Ambient
-                Lighting.OutdoorAmbient = savedLightingState.OutdoorAmbient
-                Lighting.ColorShift_Top = savedLightingState.ColorShift_Top
-                Lighting.ColorShift_Bottom = savedLightingState.ColorShift_Bottom
-                for eff, wasEnabled in pairs(disabledEffectsCache) do
-                    if eff and eff.Parent then
-                        eff.Enabled = wasEnabled
-                    end
-                end
-            end)
-        end
-        pcall(function()
-            workspace.Terrain.WaterWaveSize = 0.05
-            workspace.Terrain.WaterWaveSpeed = 10
-        end)
-        pcall(function()
-            if settings then
-                local rs = settings():FindFirstChild("Rendering")
-                if rs then
-                    rs.QualityLevel = Enum.QualityLevel.Automatic
-                    rs.MeshPartDetailLevel = Enum.MeshPartDetailLevel.Automatic
-                end
-            end
-        end)
-    end
-end
-RegisterCleanup(function()
-    if not fpsBoostActive then return end
-    pcall(ApplyFPSBoost, false)
-    _G._417_lightingState = savedLightingState
-    _G._417_disabledEffectsCache = disabledEffectsCache
-end)
-
-local lagSpikeCooldown = 0
-AntiLagTick = function(dt)
-    if not config.optim.antiLag then return 1.0 end
-    if lagSpikeCooldown > 0 then
-        lagSpikeCooldown -= math.min(dt, 0.1)
-    end
-    if dt > 0.042 then
-        lagSpikeCooldown = 0.35
-        pcall(function()
-            if RuntimeFolder then
-                local children = RuntimeFolder:GetChildren()
-                if #children > 24 then
-                    for i = 1, math.min(12, #children - 16) do
-                        Debris:AddItem(children[i], 0)
-                    end
-                end
-            end
-        end)
-        return 0.45
-    end
-    return lagSpikeCooldown > 0 and 0.7 or 1.0
-end
 
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "VMax_spam_btn"
@@ -3980,17 +2581,6 @@ VMaxTrack(RunService.RenderStepped:Connect(function(dt)
     end
 end))
 
-MainFrame = Instance.new("Frame")
-MainFrame.Size = UDim2.new(0, 142, 0, 64)
-MainFrame.Position = CfgPos.decUDim2(config.hud_spam_pos, FIXED_MAIN_POS)
-MainFrame.BackgroundColor3 = VANTA_BG
-MainFrame.BackgroundTransparency = 0.04
-MainFrame.BorderSizePixel = 0
-MainFrame.Parent = ScreenGui
-Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 0)
-ApplyVantaShimmer(MainFrame, 50)
-MainFrame.Visible = config.show_spam or false
-
 local function CreateStyledButton(parent, text)
     local Btn = Instance.new("TextButton")
     Btn.Size = UDim2.new(1, -16, 1, -16)
@@ -4026,9 +2616,24 @@ SetButtonActive = function(active, btn, label)
     end
 end
 
+MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.new(0, 142, 0, 64)
+MainFrame.Position = CfgPos.decUDim2(config.hud_spam_pos, FIXED_MAIN_POS)
+MainFrame.BackgroundColor3 = VANTA_BG
+MainFrame.BackgroundTransparency = 0.04
+MainFrame.BorderSizePixel = 0
+MainFrame.Parent = ScreenGui
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 11)
+ApplyVantaShimmer(MainFrame, 50)
+MakeDraggable(MainFrame, CfgPos.saver("hud_spam_pos"))
+MainFrame.Visible = config.show_spam or false
+
 StatusBtn, StatusLabel = CreateStyledButton(MainFrame, "SPAM")
 spamActive = false
 SpamAcc = 0
+local realSpamTimestamps = {}
+local cpsHead = 1
+local liveMeasuredCPS = 0
 
 ToggleSpam = function()
     spamActive = not spamActive
@@ -4036,462 +2641,53 @@ ToggleSpam = function()
     SetButtonActive(spamActive, StatusBtn, StatusLabel)
     StatusLabel.Text = spamActive and "SPAMMING" or "SPAM"
     SpamAcc = 0
-    SaveConfig(false)
+    table.clear(realSpamTimestamps)
+    cpsHead = 1
+    liveMeasuredCPS = 0
+    pcall(SaveConfig)
 end
 
-ballStats = { current = 0, peak = 0 }
+clashJitterTimer = 0
+nextClashJitterInterval = math.random() * (2.5 - 1.5) + 1.5
+origRightShoulderC0 = nil
+jitterActiveOffset = CFrame.new()
+local cachedInClash = false
+local lastClashCheck = 0
 
-GetBallSpeed = function()
-    local maxSpeed = 0
-    local function checkContainer(c)
-        if not c then return end
-        for _, v in ipairs(c:GetChildren()) do
-            if v:GetAttribute("realBall") then
-                local z = v:FindFirstChild("zoomies")
-                if z and z.VectorVelocity.Magnitude > maxSpeed then
-                    maxSpeed = z.VectorVelocity.Magnitude
-                end
-            end
-        end
-    end
-    checkContainer(BallsFolder)
-    checkContainer(cachedTrainingBalls)
-    return maxSpeed
-end
-
-local SpeedGui = Instance.new("ScreenGui")
-SpeedGui.Name = "VMax_ball_speed"
-SpeedGui.ResetOnSpawn = false
-SpeedGui.IgnoreGuiInset = true
-SpeedGui.ZIndexBehavior = Enum.ZIndexBehavior.Global
-
-local coreGuiSpeed = game:FindFirstChild("CoreGui")
-if coreGuiSpeed then pcall(function() SpeedGui.Parent = coreGuiSpeed end) end
-if not SpeedGui.Parent then SpeedGui.Parent = LocalPlayer:WaitForChild("PlayerGui") end
-
-local FIXED_SPEED_POS = _isTouchMobile and UDim2.new(0.5, -125, 0, 44) or UDim2.new(0.5, -125, 0.015, 0)
-SpeedFrame = Instance.new("Frame")
-SpeedFrame.Size = UDim2.new(0, 250, 0, 44)
-SpeedFrame.Position = CfgPos.decUDim2(config.hud_speed_pos, FIXED_SPEED_POS)
-SpeedFrame.BackgroundColor3 = VANTA_BG
-SpeedFrame.BackgroundTransparency = 0.25
-SpeedFrame.BorderSizePixel = 0
-SpeedFrame.Parent = SpeedGui
-SpeedFrame.Visible = config.show_ball_speed or false
-Instance.new("UICorner", SpeedFrame).CornerRadius = UDim.new(0, 0)
-
-SpeedLabel = Instance.new("TextLabel")
-SpeedLabel.Size = UDim2.new(1, -12, 0, 16)
-SpeedLabel.Position = UDim2.new(0, 6, 0, 2)
-SpeedLabel.BackgroundTransparency = 1
-SpeedLabel.Text = "BALL SPEED"
-SpeedLabel.TextColor3 = RED_GLOW
-SpeedLabel.TextStrokeTransparency = 0.45
-SpeedLabel.TextStrokeColor3 = RED_SOFT
-SpeedLabel.Font = Enum.Font.ArialBold
-SpeedLabel.TextSize = 12
-SpeedLabel.TextXAlignment = Enum.TextXAlignment.Left
-SpeedLabel.Parent = SpeedFrame
-
-local SpeedHeader = Instance.new("Frame")
-SpeedHeader.Size = UDim2.new(1, -12, 0, 12)
-SpeedHeader.Position = UDim2.new(0, 6, 0, 20)
-SpeedHeader.BackgroundTransparency = 1
-SpeedHeader.Parent = SpeedFrame
-
-local function speedHeaderLabel(text, x, width, align)
-    local label = Instance.new("TextLabel")
-    label.Size = UDim2.new(0, width, 1, 0)
-    label.Position = UDim2.new(0, x, 0, 0)
-    label.BackgroundTransparency = 1
-    label.Text = text
-    label.TextColor3 = MUTED_WHITE
-    label.Font = Enum.Font.Arial
-    label.TextSize = 10
-    label.TextXAlignment = align
-    label.Parent = SpeedHeader
-    return label
-end
-
-speedHeaderLabel("BALL", 0, 68, Enum.TextXAlignment.Left)
-speedHeaderLabel("SPEED", 68, 80, Enum.TextXAlignment.Right)
-speedHeaderLabel("HIGH", 148, 80, Enum.TextXAlignment.Right)
-
-local SpeedRows = Instance.new("Frame")
-SpeedRows.Size = UDim2.new(1, -12, 0, 0)
-SpeedRows.Position = UDim2.new(0, 6, 0, 34)
-SpeedRows.BackgroundTransparency = 1
-SpeedRows.Parent = SpeedFrame
-
-local SpeedLayout = Instance.new("UIListLayout")
-SpeedLayout.Padding = UDim.new(0, 1)
-SpeedLayout.SortOrder = Enum.SortOrder.LayoutOrder
-SpeedLayout.Parent = SpeedRows
-
-BallSpeedRows = {}
-BallSpeedPeaks = setmetatable({}, { __mode = "k" })
-
-local function createSpeedRow(ball)
-    local frame = Instance.new("Frame")
-    frame.Size = UDim2.new(1, 0, 0, 16)
-    frame.BackgroundColor3 = VANTA_CARD
-    frame.BackgroundTransparency = 0.55
-    frame.BorderSizePixel = 0
-    frame.Parent = SpeedRows
-
-    local name = Instance.new("TextLabel")
-    name.Size = UDim2.new(0, 68, 1, 0)
-    name.BackgroundTransparency = 1
-    name.Text = ball.Name
-    name.TextColor3 = PURE_WHITE
-    name.Font = Enum.Font.ArialBold
-    name.TextSize = 12
-    name.TextXAlignment = Enum.TextXAlignment.Left
-    name.Parent = frame
-
-    local cur = Instance.new("TextLabel")
-    cur.Size = UDim2.new(0, 80, 1, 0)
-    cur.Position = UDim2.new(0, 68, 0, 0)
-    cur.BackgroundTransparency = 1
-    cur.TextColor3 = PURE_WHITE
-    cur.Font = Enum.Font.ArialBold
-    cur.TextSize = 12
-    cur.TextXAlignment = Enum.TextXAlignment.Right
-    cur.Parent = frame
-
-    local high = Instance.new("TextLabel")
-    high.Size = UDim2.new(0, 80, 1, 0)
-    high.Position = UDim2.new(0, 148, 0, 0)
-    high.BackgroundTransparency = 1
-    high.TextColor3 = RED_GLOW
-    high.Font = Enum.Font.ArialBold
-    high.TextSize = 12
-    high.TextXAlignment = Enum.TextXAlignment.Right
-    high.Parent = frame
-
-    return { frame = frame, name = name, cur = cur, high = high }
-end
-
-local ballHudNext = 0
-function UpdateBallSpeedHUD()
-    if not SpeedFrame.Visible then return end
+IsInClash = function()
     local now = os.clock()
-    if now < ballHudNext then return end
-    ballHudNext = now + 0.05
-    local list = {}
-    local seen = {}
-    local function scan(folder)
-        if not folder or not folder.Parent then return end
-        for _, ball in ipairs(folder:GetChildren()) do
-            if ball:GetAttribute("realBall") then
-                local speed = ball.AssemblyLinearVelocity.Magnitude
-                local zoom = ball:FindFirstChild("zoomies")
-                if zoom and zoom:IsA("LinearVelocity") then
-                    local zoomSpeed = zoom.VectorVelocity.Magnitude
-                    if zoomSpeed > speed then speed = zoomSpeed end
-                end
-                local peak = BallSpeedPeaks[ball] or 0
-                if speed > peak then
-                    peak = speed
-                    BallSpeedPeaks[ball] = peak
-                end
-                seen[ball] = true
-                list[#list + 1] = { ball = ball, speed = speed, peak = peak }
-            end
-        end
+    if now - lastClashCheck < 0.04 then
+        return cachedInClash
     end
-    scan(BallsFolder)
-    scan(cachedTrainingBalls)
-    table.sort(list, function(a, b)
-        if a.speed == b.speed then return a.ball.Name < b.ball.Name end
-        return a.speed > b.speed
-    end)
-    for index, entry in ipairs(list) do
-        local row = BallSpeedRows[entry.ball]
-        if not row or not row.frame.Parent then
-            row = createSpeedRow(entry.ball)
-            BallSpeedRows[entry.ball] = row
-        end
-        row.frame.LayoutOrder = index
-        row.name.Text = entry.ball.Name
-        row.cur.Text = string.format("%d", math.floor(entry.speed + 0.5))
-        row.high.Text = string.format("%d", math.floor(entry.peak + 0.5))
-    end
-    for ball, row in pairs(BallSpeedRows) do
-        if not seen[ball] then
-            row.frame:Destroy()
-            BallSpeedRows[ball] = nil
-            BallSpeedPeaks[ball] = nil
-        end
-    end
-    SpeedFrame.Size = UDim2.new(0, 250, 0, 40 + #list * 17)
-end
-
-MakeDraggable(SpeedFrame, CfgPos.saver("hud_speed_pos"))
-
-local PeptideGui = Instance.new("ScreenGui")
-PeptideGui.Name = "VMax_peptide_hud"
-PeptideGui.ResetOnSpawn = false
-PeptideGui.IgnoreGuiInset = true
-PeptideGui.ZIndexBehavior = Enum.ZIndexBehavior.Global
-
-local coreGuiPeptide = game:FindFirstChild("CoreGui")
-if coreGuiPeptide then pcall(function() PeptideGui.Parent = coreGuiPeptide end) end
-if not PeptideGui.Parent then PeptideGui.Parent = LocalPlayer:WaitForChild("PlayerGui") end
-
-local FIXED_PEPTIDE_POS = _isTouchMobile and UDim2.new(0.5, -71, 0.22, 74) or UDim2.new(0.5, -312, 0.15, 0)
-local PeptideFrame = Instance.new("Frame")
-PeptideFrame.Size = UDim2.new(0, 142, 0, 24)
-PeptideFrame.Position = CfgPos.decUDim2(config.hud_peptide_pos, FIXED_PEPTIDE_POS)
-PeptideFrame.BackgroundColor3 = VANTA_BG
-PeptideFrame.BackgroundTransparency = 0.04
-PeptideFrame.BorderSizePixel = 0
-PeptideFrame.Parent = PeptideGui
-PeptideFrame.Visible = false
-Instance.new("UICorner", PeptideFrame).CornerRadius = UDim.new(0, 0)
-ApplyVantaShimmer(PeptideFrame, 50)
-MakeDraggable(PeptideFrame, CfgPos.saver("hud_peptide_pos"))
-
-local PeptideLabel = Instance.new("TextLabel")
-PeptideLabel.Size = UDim2.new(1, -12, 1, 0)
-PeptideLabel.Position = UDim2.new(0, 6, 0, 0)
-PeptideLabel.BackgroundTransparency = 1
-PeptideLabel.Text = "PEPTIDE: INACTIVE"
-PeptideLabel.TextColor3 = PURE_WHITE
-PeptideLabel.Font = Enum.Font.ArialBold
-PeptideLabel.TextSize = 13
-PeptideLabel.Parent = PeptideFrame
-
-local FIXED_LAGGER_POS = _isTouchMobile and UDim2.new(0.5, -71, 0.22, 102) or UDim2.new(0.5, -312, 0.15, 28)
-local LaggerFrame = Instance.new("Frame")
-LaggerFrame.Size = UDim2.new(0, 142, 0, 40)
-LaggerFrame.Position = CfgPos.decUDim2(config.hud_lagger_pos, FIXED_LAGGER_POS)
-LaggerFrame.BackgroundColor3 = VANTA_BG
-LaggerFrame.BackgroundTransparency = 0.04
-LaggerFrame.BorderSizePixel = 0
-LaggerFrame.Parent = PeptideGui
-LaggerFrame.Visible = false
-Instance.new("UICorner", LaggerFrame).CornerRadius = UDim.new(0, 0)
-ApplyVantaShimmer(LaggerFrame, 50)
-
-local LaggerBtn, LaggerLabel = CreateStyledButton(LaggerFrame, "LAG")
-MakeDraggable(LaggerFrame, CfgPos.saver("hud_lagger_pos"), LaggerBtn, function()
-    if _G._417_toggleLagger then _G._417_toggleLagger() end
-end)
-
-local FIXED_AP_POS = _isTouchMobile and UDim2.new(0.5, -71, 0.22, 146) or UDim2.new(0.5, -312, 0.15, 72)
-local APFrame = Instance.new("Frame")
-APFrame.Size = UDim2.new(0, 142, 0, 40)
-APFrame.Position = CfgPos.decUDim2(config.hud_ap_pos, FIXED_AP_POS)
-APFrame.BackgroundColor3 = VANTA_BG
-APFrame.BackgroundTransparency = 0.04
-APFrame.BorderSizePixel = 0
-APFrame.Parent = PeptideGui
-APFrame.Visible = config.show_ap == true
-Instance.new("UICorner", APFrame).CornerRadius = UDim.new(0, 0)
-ApplyVantaShimmer(APFrame, 50)
-
-local APBtn, APLabel = CreateStyledButton(APFrame, "AP")
-MakeDraggable(APFrame, CfgPos.saver("hud_ap_pos"), APBtn, function()
-    if _G._417_toggleAP then _G._417_toggleAP() end
-end)
-
-local function UpdateAPButton()
-    local active = config.auto_parry == true
-    APLabel.Text = active and "AP ON" or "AP"
-    SetButtonActive(active, APBtn, APLabel)
-end
-UpdateAPButton()
-
-_G._417_apFrame = APFrame
-_G._417_updateAPButton = UpdateAPButton
-_G._417_setAPVisible = function(value)
-    APFrame.Visible = value and true or false
-    config.show_ap = value and true or false
-    SaveConfig(false)
-end
-_G._417_toggleAP = function()
-    local target = not config.auto_parry
-    if _G._417_setAutoParry then
-        _G._417_setAutoParry(target, false)
-    else
-        config.auto_parry = target
-        UpdateAPButton()
-    end
-    SaveConfig(false)
-end
-
-function UpdatePeptideHUD(enabled, showOverride)
-    if enabled == nil then
-        enabled = config.peptide_spam == true
-    end
-    local show = showOverride
-    if show == nil then
-        show = config.show_lagger == true
-    end
-    PeptideFrame.Visible = enabled
-    if PeptideRunning then
-        PeptideLabel.Text = "PEPTIDE: ACTIVE"
-        PeptideLabel.TextColor3 = RED_GLOW
-    else
-        PeptideLabel.Text = "PEPTIDE: INACTIVE"
-        PeptideLabel.TextColor3 = PURE_WHITE
-    end
-    LaggerFrame.Visible = show
-    LaggerLabel.Text = PeptideRunning and "LAGGING" or "LAG"
-    SetButtonActive(PeptideRunning, LaggerBtn, LaggerLabel)
-end
-UpdatePeptideHUD()
-
-function StopPeptideTracks(char)
-    local humanoid = char and char:FindFirstChildOfClass("Humanoid")
-    local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
-    if not animator then return 0 end
-    local stopped = 0
-    for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
-        local id = ""
-        pcall(function() id = tostring(track.Animation and track.Animation.AnimationId or "") end)
-        if id:find("507770677", 1, true) or id:find("14556917319", 1, true) then
-            pcall(function() track:Stop(0) end)
-            stopped += 1
-        end
-    end
-    return stopped
-end
-
-function RestoreSwordPose()
+    lastClashCheck = now
     local char = LocalPlayer.Character
-    if not char then return end
-    local sword = char:GetAttribute("CurrentlyEquippedSword")
-    if type(sword) ~= "string" or sword == "" then return end
-    Skin_State.ApplyingSword = true
-    pcall(function()
-        local renderer = Achaotic_SwordInstances
-        if renderer then
-            if type(renderer.ForceEquipSwordTo) == "function" then
-                renderer:ForceEquipSwordTo(char, sword)
-            elseif type(renderer.EquipSwordTo) == "function" then
-                renderer:EquipSwordTo(char, sword)
-            end
+    if not char or not char.PrimaryPart then
+        cachedInClash = false
+        return false
+    end
+    local myPos = char.PrimaryPart.Position
+    local ball = BallHelper and BallHelper.get_ball and BallHelper.get_ball()
+    if ball then
+        local ballPos = (ball == Tracked_Ball and Real_Ball_Position) or ball.Position
+        if (myPos - ballPos).Magnitude <= 38 then
+            cachedInClash = true
+            return true
         end
-        char:SetAttribute("CurrentlyEquippedSword", sword)
-        local remotes = ReplicatedStorage:FindFirstChild("Remotes")
-        local rem = remotes and remotes:FindFirstChild("FireSwordInfo")
-        if rem and rem:IsA("RemoteEvent") then
-            rem:FireServer(sword)
-        end
-    end)
-    Skin_State.ApplyingSword = false
-
-    local controller = Skin_State.Controller
-    if not controller then
-        local remotes = ReplicatedStorage:FindFirstChild("Remotes")
-        local rem = remotes and remotes:FindFirstChild("FireSwordInfo")
-        if rem then
-            local ok, conns = pcall(getconnections, rem.OnClientEvent)
-            if ok and conns then
-                for _, connection in ipairs(conns) do
-                    if connection.Function then
-                        local ok2, ups = pcall(getupvalues, connection.Function)
-                        if ok2 and #ups == 1 and type(ups[1]) == "table" and rawget(ups[1], "SetSword") then
-                            controller = ups[1]
-                            Skin_State.Controller = controller
-                            break
-                        end
-                    end
-                end
+    end
+    for _, other in ipairs(AliveFolder:GetChildren()) do
+        if other ~= char and other.PrimaryPart then
+            if (myPos - other.PrimaryPart.Position).Magnitude <= 28 then
+                cachedInClash = true
+                return true
             end
         end
     end
-    if controller and type(controller.SetSword) == "function" then
-        pcall(function() controller:SetSword(sword) end)
-    end
-    task.delay(0.6, function()
-        local current = LocalPlayer.Character
-        if not current or current:GetAttribute("CurrentlyEquippedSword") ~= sword then return end
-        local Controller = Skin_State.Controller
-        if Controller and type(Controller.SetSword) == "function" then
-            pcall(function() Controller:SetSword(sword) end)
-        end
-    end)
+    cachedInClash = false
+    return false
 end
 
-function RestoreDefaultAnimations(delaySeconds)
-    local restoreGen = _G._417_gen
-    task.delay(delaySeconds or 1, function()
-        if _G._417_gen ~= restoreGen then return end
-        local char = LocalPlayer.Character
-        if not char then return end
-        StopPeptideTracks(char)
-        local humanoid = char:FindFirstChildOfClass("Humanoid")
-        local animate = char:FindFirstChild("Animate")
-        if animate and animate:IsA("BaseScript") then
-            pcall(function() animate.Disabled = true end)
-            task.wait(0.12)
-            if _G._417_gen ~= restoreGen then return end
-            pcall(function() animate.Disabled = false end)
-        elseif humanoid then
-            pcall(function() humanoid:ChangeState(Enum.HumanoidStateType.Landed) end)
-        end
-        task.wait(0.1)
-        if _G._417_gen ~= restoreGen then return end
-        StopPeptideTracks(char)
-        RestoreSwordPose()
-        local deadline = os.clock() + 3.5
-        while os.clock() < deadline do
-            if _G._417_gen ~= restoreGen or PeptideRunning then return end
-            StopPeptideTracks(char)
-            task.wait(0.15)
-        end
-        StopPeptideTracks(char)
-    end)
-end
-
-TogglePeptideFromKeybind = function()
-    if config.peptide_spam ~= true then return end
-    
-    local wasRunning = PeptideRunning
-    PeptideRunning = not PeptideRunning
-    if wasRunning then
-        RestoreDefaultAnimations(1)
-    end
-    
-    UpdatePeptideHUD()
-end
-
-ToggleLaggerHUD = function()
-    local wasRunning = PeptideRunning
-    PeptideRunning = not PeptideRunning
-    if wasRunning then
-        RestoreDefaultAnimations(1)
-    elseif config.peptide_spam ~= true then
-        config.peptide_spam = true
-        SaveConfig(false)
-    end
-    UpdatePeptideHUD()
-end
-_G._417_toggleLagger = ToggleLaggerHUD
-_G._417_peptideFrame = PeptideFrame
-
-local lastBallId = nil
-do
-    local ballGen = _G._417_gen
-    task.spawn(function()
-        while _G._417_gen == ballGen do
-            local newId = nil
-            local function scan(c)
-                if not c or newId then return end
-                for _, v in ipairs(c:GetChildren()) do
-                    if v:GetAttribute("realBall") then newId = v:GetDebugId(); return end
-                end
-            end
-            scan(BallsFolder)
-            if not newId then scan(cachedTrainingBalls) end
-            if newId and newId ~= lastBallId then ballStats.peak = 0; lastBallId = newId end
-            task.wait(0.3)
-        end
-    end)
-end
+local lastAnimTime = 0
+local ANIM_INTERVAL = 0.03
 
 Connections = {}
 BallHelper = {
@@ -4703,227 +2899,7 @@ if not sendParry then
     sendParry = function() return false end
 end
 
-linear_predict = function(a, b, t)
-    return a + (b - a) * t
-end
-
-function BallHelper.get_ball()
-    for _, b in ipairs(BallsFolder:GetChildren()) do
-        if b:GetAttribute("realBall") then return b end
-    end
-    if cachedTrainingBalls then
-        for _, b in ipairs(cachedTrainingBalls:GetChildren()) do
-            if b:GetAttribute("realBall") then return b end
-        end
-    end
-end
-
-local function select_target_by_mouse()
-    local cam = workspace.CurrentCamera
-    if not cam then return nil end
-    local aimX, aimY
-    if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
-        local vp = cam.ViewportSize
-        aimX, aimY = vp.X * 0.5, vp.Y * 0.5
-    else
-        local mp = UserInputService:GetMouseLocation()
-        aimX, aimY = mp.X, mp.Y
-    end
-    local ray = cam:ScreenPointToRay(aimX, aimY)
-    local best, bestDot = nil, -math.huge
-    local camPos = cam.CFrame.Position
-    for _, c in ipairs(AliveFolder:GetChildren()) do
-        if c.Name ~= LocalPlayer.Name and c.PrimaryPart then
-            local dir = (c.PrimaryPart.Position - camPos)
-            local mag = dir.Magnitude
-            if mag > 0.001 then
-                local dot = ray.Direction:Dot(dir / mag)
-                if dot > bestDot then bestDot = dot; best = c end
-            end
-        end
-    end
-    CurrentTarget = best
-    return best
-end
-
-local function IsMouseTargetValid(character)
-    if not character or character == LocalPlayer.Character then return false end
-    if character:GetAttribute("Dead") then return false end
-    return true
-end
-
-local function GetMouseTarget()
-    local cam = workspace.CurrentCamera
-    if not cam then return nil end
-    local mouseX, mouseY
-    if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
-        local vp = cam.ViewportSize
-        mouseX, mouseY = vp.X * 0.5, vp.Y * 0.5
-    else
-        local mp = UserInputService:GetMouseLocation()
-        mouseX, mouseY = mp.X, mp.Y
-    end
-    local best, bestDist = nil, math.huge
-    for _, c in ipairs(AliveFolder:GetChildren()) do
-        if c.PrimaryPart and IsMouseTargetValid(c) then
-            local pt, onScreen = cam:WorldToViewportPoint(c.PrimaryPart.Position)
-            if onScreen then
-                local dist = (Vector2.new(pt.X, pt.Y) - Vector2.new(mouseX, mouseY)).Magnitude
-                if dist < bestDist then bestDist = dist; best = c end
-            end
-        end
-    end
-    return best, mouseX, mouseY
-end
-
-local function LeadTargetPosition(origin, character)
-    local part = character and (character.PrimaryPart or character:FindFirstChild("HumanoidRootPart"))
-    if not part then return nil end
-    local pos = part.Position
-    local vel = part.AssemblyLinearVelocity
-    if vel and vel.Magnitude > 1 then
-        local lead = math.clamp((pos - origin).Magnitude / 220, 0, 0.35)
-        pos += Vector3.new(vel.X, 0, vel.Z) * lead
-    end
-    return pos
-end
-
-local function GetDotCFrame(base)
-    local char = LocalPlayer.Character
-    local cp = char and (char.PrimaryPart or char:FindFirstChild("HumanoidRootPart"))
-    if not cp then return base end
-    local nearest, bestD = nil, math.huge
-    for _, e in ipairs(AliveFolder:GetChildren()) do
-        if e ~= char and e:FindFirstChild("HumanoidRootPart") then
-            local d = (cp.Position - e.HumanoidRootPart.Position).Magnitude
-            if d < bestD then bestD = d; nearest = e end
-        end
-    end
-    if nearest then
-        return CFrame.lookAt(base.Position, nearest.HumanoidRootPart.Position + Vector3.new(0, 1.75, 0))
-    end
-    return base
-end
-
-local function ApplyCurveToCFrame(base, isClashSpam)
-    if isClashSpam then
-        return base
-    end
-    local curveType = config.curve_method or "camera"
-    if curveType == "camera" then return base end
-    if curveType == "dot" then
-        return GetDotCFrame(base)
-    end
-    local r = CFrame.new()
-    if curveType == "backwards" then r = CFrame.Angles(0, math.rad(180), 0)
-    elseif curveType == "down" then r = CFrame.Angles(math.rad(-45), 0, 0)
-    elseif curveType == "up" then r = CFrame.Angles(math.rad(45), 0, 0) end
-    return base * r
-end
-
-Snapshot = {
-    cachedAt = 0,
-    pingAt = 0,
-    screenPositions = {},
-    aim = {0, 0},
-    curveCFrame = CFrame.new(),
-    neutralCFrame = CFrame.new(),
-    dotCFrame = CFrame.new(),
-    ping = 0,
-}
-local SNAP_INTERVAL = 1/30
-local PING_INTERVAL = 0.6
-
-local function RefreshSnapshot(now)
-    if now - Snapshot.pingAt > PING_INTERVAL then
-        Snapshot.pingAt = now
-        local ok, val = pcall(function() return Stats.Network.ServerStatsItem["Data Ping"]:GetValue() end)
-        if ok and type(val) == "number" then
-            Snapshot.ping = val
-        end
-    end
-    if now - Snapshot.cachedAt < SNAP_INTERVAL then return end
-    Snapshot.cachedAt = now
-    local cam = workspace.CurrentCamera
-    if not cam then return end
-    select_target_by_mouse()
-    local baseCf = cam.CFrame
-    local vp = cam.ViewportSize
-    if config.aim_targeting == "mouse" then
-        local target, mouseX, mouseY = GetMouseTarget()
-        local targetPos = target and LeadTargetPosition(cam.CFrame.Position, target)
-        if targetPos then
-            baseCf = CFrame.lookAt(cam.CFrame.Position, targetPos)
-            Snapshot.aim = { mouseX, mouseY }
-        else
-            Snapshot.aim = { vp.X * 0.5, vp.Y * 0.5 }
-        end
-    else
-        Snapshot.aim = { vp.X * 0.5, vp.Y * 0.5 }
-    end
-    Snapshot.neutralCFrame = baseCf
-    Snapshot.curveCFrame = ApplyCurveToCFrame(baseCf, false)
-    Snapshot.dotCFrame = GetDotCFrame(baseCf)
-    table.clear(Snapshot.screenPositions)
-    for _, c in ipairs(AliveFolder:GetChildren()) do
-        if c.PrimaryPart then
-            local pt, onScreen = cam:WorldToScreenPoint(c.PrimaryPart.Position)
-            if onScreen then Snapshot.screenPositions[c.Name] = pt end
-        end
-    end
-end
-_G._417_refreshSnapshotNow = function()
-    Snapshot.cachedAt = 0
-    RefreshSnapshot(os.clock())
-end
-VMaxTrack(RunService.PreSimulation:Connect(function() RefreshSnapshot(os.clock()) end))
-
-clashJitterTimer = 0
-nextClashJitterInterval = math.random() * (2.5 - 1.5) + 1.5
-origRightShoulderC0 = nil
-jitterActiveOffset = CFrame.new()
-local cachedInClash = false
-local lastClashCheck = 0
-
-IsInClash = function()
-    local now = os.clock()
-    if now - lastClashCheck < 0.06 then
-        return cachedInClash
-    end
-    lastClashCheck = now
-    local char = LocalPlayer.Character
-    if not char or not char.PrimaryPart then
-        cachedInClash = false
-        return false
-    end
-    local myPos = char.PrimaryPart.Position
-    local ball = Tracked_Ball and Tracked_Ball.Parent and Tracked_Ball or BallHelper.get_ball()
-    if ball then
-        local ballPos = (ball == Tracked_Ball and Real_Ball_Position) or ball.Position
-        if (myPos - ballPos).Magnitude <= 38 then
-            cachedInClash = true
-            return true
-        end
-    end
-    local aliveChildren = AliveFolder:GetChildren()
-    for i = 1, #aliveChildren do
-        local other = aliveChildren[i]
-        if other ~= char and other.PrimaryPart then
-            if (myPos - other.PrimaryPart.Position).Magnitude <= 28 then
-                cachedInClash = true
-                return true
-            end
-        end
-    end
-    cachedInClash = false
-    return false
-end
-
-local lastAnimTime = 0
-local ANIM_INTERVAL = 0.03
-
 function BallHelper.parry(forceNeutralNoCurve)
-    if _G._417_parryWindow then _G._417_parryWindow() end
     if isInLobby() then
         if not hasBallAnywhere() then return end
     end
@@ -4935,17 +2911,165 @@ function BallHelper.parry(forceNeutralNoCurve)
         end
     end
     local useNeutral = forceNeutralNoCurve or (spamActive and IsInClash())
-    local dirCFrame
-    if useNeutral then
-        dirCFrame = (config.clash_dot and IsInClash()) and Snapshot.dotCFrame or Snapshot.neutralCFrame
-    else
-        dirCFrame = Snapshot.curveCFrame
-    end
+    local dirCFrame = useNeutral and Snapshot.neutralCFrame or Snapshot.curveCFrame
     if not dirCFrame then return end
     pcall(sendParry, dirCFrame, Snapshot.screenPositions, Snapshot.aim)
 end
 
+-- Extreme Precision PI-Controlled Manual Spam Loop (Zero Clash Curve, Anti-Lag Capped)
+local spamCPS = 240
+local SPAM_MAX_DT = 0.035
+local SPAM_MAX_PER_FRAME = 10
+local SPAM_MAX_BURST = 4
+
+local PI = {
+    targetRate = spamCPS,
+    measuredRate = 0,
+    integral = 0,
+    integralMin = -4000,
+    integralMax = 4000,
+    kp = 0.28,
+    ki = 0.04,
+    window = 0.08,
+    windowTime = 0,
+    windowFires = 0,
+    effectiveRate = spamCPS,
+}
+
+local function resetPI()
+    PI.targetRate = spamCPS
+    PI.effectiveRate = spamCPS
+    PI.integral = 0
+    PI.measuredRate = 0
+    PI.windowTime = 0
+    PI.windowFires = 0
+    SPAM_MAX_PER_FRAME = math.clamp(math.ceil(spamCPS / 28), 4, 16)
+    SPAM_MAX_BURST = math.clamp(math.ceil(spamCPS / 45), 2, 6)
+    SpamAcc = 0
 end
+
+local function SendParry()
+    return pcall(BallHelper.parry, true)
+end
+
+local function ApplyClashSwordJitter(dt)
+    local char = LocalPlayer.Character
+    if not char then return end
+    local torso = char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso")
+    local rightShoulder = torso and (torso:FindFirstChild("Right Shoulder") or torso:FindFirstChild("RightShoulder"))
+
+    local inClashSpam = spamActive and config.clash_sword_jitter and IsInClash()
+    if not inClashSpam then
+        if rightShoulder and origRightShoulderC0 then
+            rightShoulder.C0 = rightShoulder.C0:Lerp(origRightShoulderC0, math.clamp(dt * 14, 0, 1))
+        end
+        return
+    end
+
+    if rightShoulder and not origRightShoulderC0 then
+        origRightShoulderC0 = rightShoulder.C0
+    end
+
+    clashJitterTimer += dt
+    if clashJitterTimer >= nextClashJitterInterval then
+        clashJitterTimer = 0
+        nextClashJitterInterval = math.random() * (2.5 - 1.5) + 1.5
+
+        local yaw = math.rad(math.random(-14, 14))
+        local pitch = math.rad(math.random(-12, 12))
+        local roll = math.rad(math.random(-10, 10))
+        local microPos = Vector3.new(
+            (math.random() - 0.5) * 0.14,
+            (math.random() - 0.5) * 0.14,
+            (math.random() - 0.5) * 0.12
+        )
+        jitterActiveOffset = CFrame.new(microPos) * CFrame.Angles(pitch, yaw, roll)
+    end
+
+    if rightShoulder and origRightShoulderC0 then
+        local desired = origRightShoulderC0 * jitterActiveOffset
+        rightShoulder.C0 = rightShoulder.C0:Lerp(desired, math.clamp(dt * 18, 0, 1))
+    end
+end
+
+VMaxTrack(LocalPlayer.CharacterAdded:Connect(function()
+    origRightShoulderC0 = nil
+    jitterActiveOffset = CFrame.new()
+end))
+
+VMaxTrack(RunService.Heartbeat:Connect(function(dt)
+    local now = os.clock()
+    local safeDt = math.clamp(dt, 0, SPAM_MAX_DT)
+    local antiLagScale = AntiLagTick(dt)
+
+    ApplyClashSwordJitter(safeDt)
+
+    if not spamActive then
+        SpamAcc = 0
+        PI.integral = 0
+        PI.windowTime = 0
+        PI.windowFires = 0
+        liveMeasuredCPS = 0
+    else
+        if is_player_alive_and_in_alive() and LocalPlayer.Character and LocalPlayer.Character.PrimaryPart then
+            local activeTargetRate = PI.targetRate * antiLagScale
+            PI.windowTime = PI.windowTime + safeDt
+            if PI.windowTime >= PI.window then
+                local measured = PI.windowFires / PI.windowTime
+                PI.measuredRate = PI.measuredRate * 0.6 + measured * 0.4
+                local err = activeTargetRate - PI.measuredRate
+                PI.integral = math.clamp(PI.integral + err * PI.windowTime, PI.integralMin, PI.integralMax)
+                local correction = PI.kp * err + PI.ki * PI.integral
+                PI.effectiveRate = math.clamp(activeTargetRate + correction, activeTargetRate * 0.65, activeTargetRate * 1.45)
+                PI.windowTime = 0
+                PI.windowFires = 0
+            end
+
+            local interval = 1 / math.max(PI.effectiveRate, 1)
+            SpamAcc = SpamAcc + safeDt
+            local maxBurstAcc = interval * SPAM_MAX_BURST
+            if SpamAcc > maxBurstAcc then
+                SpamAcc = maxBurstAcc
+            end
+
+            local maxFrameFires = math.max(1, math.floor(SPAM_MAX_PER_FRAME * antiLagScale))
+            local fires = math.floor(SpamAcc / interval)
+            if fires > maxFrameFires then fires = maxFrameFires end
+            if fires > 0 then
+                SpamAcc = SpamAcc - fires * interval
+                if SpamAcc < 0 then SpamAcc = 0 end
+                PI.windowFires = PI.windowFires + fires
+                for _ = 1, fires do
+                    SendParry()
+                    realSpamTimestamps[#realSpamTimestamps + 1] = now
+                end
+            end
+        else
+            SpamAcc = 0
+        end
+    end
+
+    local totalStamps = #realSpamTimestamps
+    while cpsHead <= totalStamps and (now - realSpamTimestamps[cpsHead]) > 1 do
+        realSpamTimestamps[cpsHead] = nil
+        cpsHead += 1
+    end
+    if cpsHead > 64 and cpsHead > totalStamps * 0.5 then
+        local compacted = {}
+        for i = cpsHead, totalStamps do
+            compacted[#compacted + 1] = realSpamTimestamps[i]
+        end
+        realSpamTimestamps = compacted
+        cpsHead = 1
+    end
+    liveMeasuredCPS = spamActive and math.max(0, #realSpamTimestamps - cpsHead + 1) or 0
+end))
+
+spamActive = config.manual_spam or false
+resetPI()
+SetButtonActive(spamActive, StatusBtn, StatusLabel)
+StatusBtn.Text = spamActive and "SPAMMING" or "SPAM"
+VMaxTrack(StatusBtn.MouseButton1Click:Connect(ToggleSpam))
 local spamCPS, resetPI, parryActive, parried_balls, SetAutoParry, ToggleAutoParryFromKeybind, VMaxFireAbility
 do
 spamCPS = math.clamp((tonumber(config.spam_cps) or 480), 120, 2000)
