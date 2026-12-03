@@ -3759,8 +3759,8 @@ local spamCPS, resetPI, parryActive, parried_balls, SetAutoParry, ToggleAutoParr
 do
 spamCPS = math.clamp((tonumber(config.spam_cps) or 480), 120, 2000)
 local SPAM_MAX_DT = 0.05
-local SPAM_MAX_PER_FRAME = 20
-local SPAM_MAX_BURST = 8
+local SPAM_MAX_PER_FRAME = math.clamp(math.ceil(spamCPS / 24), 8, 32)
+local SPAM_MAX_BURST = math.clamp(math.ceil(spamCPS / 40), 4, 12)
 
 local PI = {
     targetRate = spamCPS,
@@ -3776,6 +3776,20 @@ local PI = {
     effectiveRate = spamCPS,
 }
 
+-- Long-clash stability & frame-budget guard state (zero table allocations inside Heartbeat)
+local clashSustainedTime = 0
+local lastClashSampleAt = 0
+local cachedClashActive = false
+local cachedBallObj = nil
+local cachedBallAt = 0
+local cachedCharObj = nil
+local cachedCharHrp = nil
+local cachedShoulderObj = nil
+local cachedShoulderAt = 0
+local lastSpamAnimAt = 0
+local SPAM_ANIM_MIN_GAP = 0.055
+local MAX_REMOTE_FIRES_PER_TICK = 10
+
 resetPI = function()
     PI.targetRate = spamCPS
     PI.effectiveRate = spamCPS
@@ -3786,19 +3800,94 @@ resetPI = function()
     SPAM_MAX_PER_FRAME = math.clamp(math.ceil(spamCPS / 24), 8, 32)
     SPAM_MAX_BURST = math.clamp(math.ceil(spamCPS / 40), 4, 12)
     SpamAcc = 0
+    clashSustainedTime = 0
 end
 
-local function SendParry()
-    return pcall(BallHelper.parry, true)
+local function GetCachedClashBall(now)
+    if cachedBallObj and cachedBallObj.Parent and (now - cachedBallAt) < 0.08 then
+        return cachedBallObj
+    end
+    cachedBallAt = now
+    local ball = (Tracked_Ball and Tracked_Ball.Parent and Tracked_Ball) or BallHelper.get_ball()
+    cachedBallObj = ball
+    return ball
 end
 
-local function ApplyClashSwordJitter(dt)
-    local char = LocalPlayer.Character
+local function RefreshClashState(now, char, hrp)
+    if (now - lastClashSampleAt) < 0.075 then
+        return cachedClashActive
+    end
+    lastClashSampleAt = now
+    if not char or not hrp then
+        cachedClashActive = false
+        clashSustainedTime = 0
+        return false
+    end
+    local myPos = hrp.Position
+    local inClash = false
+    local ball = GetCachedClashBall(now)
+    if ball then
+        local ballPos = (ball == Tracked_Ball and Real_Ball_Position) or ball.Position
+        local dx = myPos.X - ballPos.X
+        local dy = myPos.Y - ballPos.Y
+        local dz = myPos.Z - ballPos.Z
+        if (dx * dx + dy * dy + dz * dz) <= 1444 then -- 38^2
+            inClash = true
+        end
+    end
+    if not inClash and AliveFolder then
+        local myName = LocalPlayer.Name
+        local aliveChildren = AliveFolder:GetChildren()
+        for i = 1, #aliveChildren do
+            local other = aliveChildren[i]
+            if other.Name ~= myName then
+                local oRoot = other.PrimaryPart or other:FindFirstChild("HumanoidRootPart")
+                if oRoot then
+                    local p = oRoot.Position
+                    local dx = myPos.X - p.X
+                    local dy = myPos.Y - p.Y
+                    local dz = myPos.Z - p.Z
+                    if (dx * dx + dy * dy + dz * dz) <= 784 then -- 28^2
+                        inClash = true
+                        break
+                    end
+                end
+            end
+        end
+    end
+    cachedClashActive = inClash
+    return inClash
+end
+
+local function SendParry(now)
+    if isInLobby() and not hasBallAnywhere() then
+        return false
+    end
+    if config.animfix and (now - lastSpamAnimAt) >= SPAM_ANIM_MIN_GAP then
+        lastSpamAnimAt = now
+        SpamParry_Animation()
+    end
+    local dirCFrame = Snapshot.neutralCFrame
+    if not dirCFrame then return false end
+    return pcall(sendParry, dirCFrame, Snapshot.screenPositions, Snapshot.aim)
+end
+
+local function ResolveRightShoulder(now, char)
+    if cachedCharObj == char and cachedShoulderObj and cachedShoulderObj.Parent and (now - cachedShoulderAt) < 0.5 then
+        return cachedShoulderObj
+    end
+    cachedCharObj = char
+    cachedShoulderAt = now
+    local torso = char and (char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso"))
+    local shoulder = torso and (torso:FindFirstChild("Right Shoulder") or torso:FindFirstChild("RightShoulder"))
+    cachedShoulderObj = shoulder
+    return shoulder
+end
+
+local function ApplyClashSwordJitter(dt, now, char, inClash)
     if not char then return end
-    local torso = char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso")
-    local rightShoulder = torso and (torso:FindFirstChild("Right Shoulder") or torso:FindFirstChild("RightShoulder"))
-
-    local inClashSpam = spamActive and config.clash_sword_jitter and IsInClash()
+    local rightShoulder = ResolveRightShoulder(now, char)
+    local inClashSpam = spamActive and config.clash_sword_jitter and inClash
     if not inClashSpam then
         if rightShoulder and origRightShoulderC0 then
             rightShoulder.C0 = rightShoulder.C0:Lerp(origRightShoulderC0, math.clamp(dt * 14, 0, 1))
@@ -3835,6 +3924,10 @@ end
 VMaxTrack(LocalPlayer.CharacterAdded:Connect(function()
     origRightShoulderC0 = nil
     jitterActiveOffset = CFrame.new()
+    cachedCharObj = nil
+    cachedCharHrp = nil
+    cachedShoulderObj = nil
+    clashSustainedTime = 0
 end))
 
 local hudUpdateAcc = 0
@@ -3846,7 +3939,24 @@ VMaxTrack(RunService.Heartbeat:Connect(function(dt)
     local safeDt = math.clamp(dt, 0, SPAM_MAX_DT)
     local antiLagScale = AntiLagTick(dt)
 
-    ApplyClashSwordJitter(safeDt)
+    local char = LocalPlayer.Character
+    local hrp = char and (char.PrimaryPart or char:FindFirstChild("HumanoidRootPart"))
+    if char ~= cachedCharObj then
+        cachedCharObj = char
+        cachedCharHrp = hrp
+        cachedShoulderObj = nil
+    elseif hrp then
+        cachedCharHrp = hrp
+    end
+
+    local inClash = RefreshClashState(now, char, hrp)
+    if spamActive and inClash then
+        clashSustainedTime = math.min(clashSustainedTime + safeDt, 30)
+    else
+        clashSustainedTime = math.max(clashSustainedTime - safeDt * 2, 0)
+    end
+
+    ApplyClashSwordJitter(safeDt, now, char, inClash)
 
     if not spamActive then
         SpamAcc = 0
@@ -3855,8 +3965,20 @@ VMaxTrack(RunService.Heartbeat:Connect(function(dt)
         PI.windowFires = 0
         liveMeasuredCPS = 0
     else
-        if is_player_alive_and_in_alive() and LocalPlayer.Character and LocalPlayer.Character.PrimaryPart then
-            local activeTargetRate = PI.targetRate * antiLagScale
+        if is_player_alive_and_in_alive() and char and hrp then
+            -- Gradual endurance & frame-time scaling prevents runaway remote/animation load during long clashes
+            local clashDurationFactor = 1.0
+            if clashSustainedTime > 2.5 then
+                clashDurationFactor = math.clamp(1.0 - (clashSustainedTime - 2.5) * 0.018, 0.55, 1.0)
+            end
+            local frameLoadFactor = 1.0
+            if dt > 0.033 then
+                frameLoadFactor = 0.60
+            elseif dt > 0.020 then
+                frameLoadFactor = 0.80
+            end
+
+            local activeTargetRate = PI.targetRate * antiLagScale * clashDurationFactor * frameLoadFactor
             PI.windowTime = PI.windowTime + safeDt
             if PI.windowTime >= PI.window then
                 local measured = PI.windowFires / PI.windowTime
@@ -3864,7 +3986,7 @@ VMaxTrack(RunService.Heartbeat:Connect(function(dt)
                 local err = activeTargetRate - PI.measuredRate
                 PI.integral = math.clamp(PI.integral + err * PI.windowTime, PI.integralMin, PI.integralMax)
                 local correction = PI.kp * err + PI.ki * PI.integral
-                PI.effectiveRate = math.clamp(activeTargetRate + correction, activeTargetRate * 0.75, activeTargetRate * 1.65)
+                PI.effectiveRate = math.clamp(activeTargetRate + correction, activeTargetRate * 0.75, activeTargetRate * 1.45)
                 PI.windowTime = 0
                 PI.windowFires = 0
             end
@@ -3876,9 +3998,8 @@ VMaxTrack(RunService.Heartbeat:Connect(function(dt)
                 SpamAcc = maxBurstAcc
             end
 
-            -- Scale frame fire budget smoothly during sustained clashes or elevated dt to prevent frame-time spikes
-            local clashThrottle = (antiLagScale < 1.0 or safeDt > 0.025) and 0.65 or 1.0
-            local maxFrameFires = math.max(1, math.floor(SPAM_MAX_PER_FRAME * antiLagScale * clashThrottle))
+            local effectivePerFrame = math.min(SPAM_MAX_PER_FRAME, MAX_REMOTE_FIRES_PER_TICK)
+            local maxFrameFires = math.max(1, math.floor(effectivePerFrame * antiLagScale * clashDurationFactor * frameLoadFactor))
             local fires = math.floor(SpamAcc / interval)
             if fires > maxFrameFires then fires = maxFrameFires end
             if fires > 0 then
@@ -3886,7 +4007,7 @@ VMaxTrack(RunService.Heartbeat:Connect(function(dt)
                 if SpamAcc < 0 then SpamAcc = 0 end
                 PI.windowFires = PI.windowFires + fires
                 for _ = 1, fires do
-                    SendParry()
+                    SendParry(now)
                     cpsTail = (cpsTail % SPAM_RING_CAP) + 1
                     if cpsCount == SPAM_RING_CAP then
                         cpsHead = (cpsHead % SPAM_RING_CAP) + 1
