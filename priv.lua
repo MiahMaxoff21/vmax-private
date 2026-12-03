@@ -1,5 +1,3 @@
-_G._417_gen = (_G._417_gen or 0) + 1
-local _configGen = _G._417_gen
 _G._417_conns = _G._417_conns or {}
 local function VMaxTrack(conn)
     if conn ~= nil then
@@ -21,39 +19,6 @@ local function VMaxTrack(conn)
     return conn
 end
 
-local function VMaxStopIrisCycles(keepInternal)
-    if type(getconnections) ~= "function" then
-        return 0
-    end
-    local runService = game:GetService("RunService")
-    local stopped = 0
-    for _, signal in ipairs({ runService.Heartbeat, runService.RenderStepped, runService.Stepped }) do
-        local ok, connections = pcall(getconnections, signal)
-        if ok and type(connections) == "table" then
-            for _, connection in ipairs(connections) do
-                local callback = connection.Function
-                if type(callback) == "function" then
-                    local internal = nil
-                    for i = 1, 32 do
-                        local upOk, value = pcall(debug.getupvalue, callback, i)
-                        if not upOk then break end
-                        if type(value) == "table" and rawget(value, "_cycle") ~= nil
-                            and rawget(value, "_widgets") ~= nil then
-                            internal = value
-                            break
-                        end
-                    end
-                    if internal ~= nil and internal ~= keepInternal then
-                        pcall(function() connection:Disconnect() end)
-                        stopped += 1
-                    end
-                end
-            end
-        end
-    end
-    return stopped
-end
-
 if _G.primas then
     pcall(function()
         if _G._417_conns then
@@ -64,92 +29,21 @@ if _G.primas then
         end
     end)
     pcall(function()
-        if type(getconnections) ~= "function" then return end
-        local remotes = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
-        if not remotes then return end
-        for _, name in ipairs({ "ParrySuccessAll", "ParryAttempt", "ParrySuccess", "PlaySound", "PlayVisuals" }) do
-            local remote = remotes:FindFirstChild(name)
-            if remote and remote:IsA("RemoteEvent") then
-                local ok, conns = pcall(getconnections, remote.OnClientEvent)
-                if ok and type(conns) == "table" then
-                    for _, conn in ipairs(conns) do
-                        pcall(function()
-                            if type(conn.Enable) == "function" then conn:Enable() end
-                        end)
-                    end
-                end
-            end
-        end
-    end)
-    pcall(function()
-        local cache = _G._417_noRenderCache
-        if cache then
-            for inst, props in pairs(cache) do
-                pcall(function()
-                    for prop, value in pairs(props) do
-                        inst[prop] = value
-                    end
-                end)
-            end
-            _G._417_noRenderCache = nil
-        end
-    end)
-    pcall(function()
         if _G._417_input_conn then _G._417_input_conn:Disconnect() end
-    end)
-    pcall(function()
-        local spoof = _G._417_userSpoof
-        if spoof and type(spoof.uninstall) == "function" then spoof.uninstall() end
-    end)
-    pcall(function()
-        if RestoreDefaultAnimations then RestoreDefaultAnimations(0) end
-    end)
-    pcall(function()
-        if _G._417_disableExplosion then _G._417_disableExplosion() end
-    end)
-    pcall(function()
-        if _G._417_disableOthersAvatar then _G._417_disableOthersAvatar() end
-    end)
-    pcall(function()
-        if _G._417_disableSwordChanger then _G._417_disableSwordChanger() end
     end)
     pcall(function()
         if _G._417_shutdown then _G._417_shutdown() end
     end)
     pcall(function()
-        VMaxStopIrisCycles(nil)
-    end)
-    pcall(function()
-        local tracks = _G._417_animTracks
-        if tracks then
-            for _, track in ipairs(tracks) do
-                pcall(function()
-                    if track.IsPlaying then track:Stop(0) end
-                end)
-            end
-            _G._417_animTracks = {}
-        end
-    end)
-    pcall(function()
         if _G._417_window then _G._417_window:Destroy() end
     end)
     pcall(function()
-        local parents = {
-            game:FindFirstChild("CoreGui"),
-            game:GetService("Players").LocalPlayer:FindFirstChild("PlayerGui"),
-        }
-        local ok, hui = pcall(gethui)
-        if ok and hui then parents[#parents + 1] = hui end
-        for _, parent in ipairs(parents) do
-            if parent then
-                for _, child in ipairs(parent:GetChildren()) do
-                    if child.Name == "Iris_Root" or child.Name == "VMax_Notifications" or child.Name == "Iris_Window"
-                        or child.Name == "VMax_Error" or child.Name == "VMax_KeySystem"
-                        or child.Name == "VMax_spam_btn" or child.Name == "VMax_ball_speed"
-                        or child.Name == "VMax_peptide_hud" or child.Name == "VMax_mobile_toggle" then
-                        child:Destroy()
-                    end
-                end
+        local target = game:FindFirstChild("CoreGui") or game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+        for _, gui in ipairs(target:GetChildren()) do
+            if gui.Name == "VMax_Notifications" or gui.Name == "Iris_Window" or gui.Name == "VMax_Error"
+                or gui.Name == "VMax_KeySystem" or gui.Name == "VMax_spam_btn" or gui.Name == "VMax_hud_stats"
+                or gui.Name == "VMax_ball_speed" or gui.Name == "VMax_peptide_hud" or gui.Name == "VMax_mobile_toggle" then
+                gui:Destroy()
             end
         end
     end)
@@ -161,95 +55,11 @@ if _G.primas then
         end
     end)
     _G._417_window = nil
-    _G._417_windowSetupInstance = nil
-    _G._417_uiRoot = nil
-    _G._417_irisInternal = nil
     _G._417_shutdown = nil
     _G._417_input_conn = nil
     _G.primas = nil
 end
 _G.primas = true
-
-_G._417_cleanups = _G._417_cleanups or {}
-local function RegisterCleanup(fn)
-    if type(fn) == "function" then
-        _G._417_cleanups[#_G._417_cleanups + 1] = fn
-    end
-end
-
-local VMAX_STALE_UI_NAMES = {
-    VMax_Notifications = true,
-    VMax_spam_btn = true,
-    VMax_ball_speed = true,
-    VMax_peptide_hud = true,
-}
-
-local function VMaxUiParents()
-    local list = {}
-    local seen = {}
-    local function add(parent)
-        if parent and not seen[parent] then
-            seen[parent] = true
-            list[#list + 1] = parent
-        end
-    end
-    add(game:FindFirstChild("CoreGui"))
-    local player = game:GetService("Players").LocalPlayer
-    if player then
-        add(player:FindFirstChild("PlayerGui"))
-    end
-    local ok, hui = pcall(gethui)
-    if ok then add(hui) end
-    return list
-end
-
-local function VMaxSweepStaleUi(gen)
-    local keepInternal = _G._417_irisInternal
-    if keepInternal ~= nil then
-        pcall(VMaxStopIrisCycles, keepInternal)
-    end
-    for _, parent in ipairs(VMaxUiParents()) do
-        for _, child in ipairs(parent:GetChildren()) do
-            if child.Name == "Iris_Root" then
-                if child:GetAttribute("VMaxOwner") ~= gen then
-                    pcall(function() child:Destroy() end)
-                end
-            elseif VMAX_STALE_UI_NAMES[child.Name] then
-                if child:GetAttribute("VMaxGen") ~= gen then
-                    pcall(function() child:Destroy() end)
-                end
-            end
-        end
-    end
-end
-
-local function VMaxWatchStrayUi(gen)
-    local function watch(parent)
-        VMaxTrack(parent.ChildAdded:Connect(function(child)
-            if _G._417_gen ~= gen then return end
-            if child.Name == "Iris_Root" then
-                task.defer(function()
-                    if _G._417_gen ~= gen then return end
-                    if child.Parent and child:GetAttribute("VMaxOwner") ~= gen then
-                        local keepInternal = _G._417_irisInternal
-                        if keepInternal ~= nil then
-                            pcall(VMaxStopIrisCycles, keepInternal)
-                        end
-                        pcall(function() child:Destroy() end)
-                    end
-                end)
-            elseif VMAX_STALE_UI_NAMES[child.Name] then
-                task.defer(function()
-                    if _G._417_gen ~= gen then return end
-                    if child.Parent and child:GetAttribute("VMaxGen") ~= gen then
-                        pcall(function() child:Destroy() end)
-                    end
-                end)
-            end
-        end))
-    end
-    for _, parent in ipairs(VMaxUiParents()) do watch(parent) end
-end
 
 do
     local DeviceSpoof = {
@@ -595,7 +405,8 @@ repeat task.wait() until game:IsLoaded()
 
 cloneref = cloneref or function(x) return x end
 
-local BallsFolder, AliveFolder, RuntimeFolder, ReplicatedStorage, UserInputService, RunService, Players, Debris, Stats, TweenService, Lighting, InsertService, LocalPlayer, PeptideRunning, config, SaveConfig, CfgPos, VANTA_BG, VANTA_CARD, PURE_WHITE, RED_GLOW, RED_SOFT, MUTED_WHITE, ApplyVantaShimmer, StepVisualAnimations, cachedTrainingBalls, isInLobby, is_player_alive_and_in_alive, hasBallAnywhere, VMaxDiag, irisOk, Iris, Notify, VMaxApplyIrisBackground, VMaxIsTouch
+-- ==== core setup (scoped: keeps the main chunk under Luau's 200-local limit) ====
+local BallsFolder, AliveFolder, RuntimeFolder, ReplicatedStorage, UserInputService, RunService, Players, Debris, Stats, TweenService, Lighting, InsertService, LocalPlayer, PeptideRunning, config, SaveConfig, VANTA_BG, VANTA_CARD, PURE_WHITE, RED_GLOW, RED_SOFT, ApplyVantaShimmer, StepVisualAnimations, cachedTrainingBalls, isInLobby, is_player_alive_and_in_alive, hasBallAnywhere, VMaxDiag, irisOk, Iris, Notify, VMaxApplyIrisBackground, VMaxIsTouch
 do
 BallsFolder = workspace:WaitForChild("Balls")
 AliveFolder = workspace:WaitForChild("Alive")
@@ -614,10 +425,9 @@ LocalPlayer = Players.LocalPlayer
 
 PeptideRunning = false
 
--- peptide animation spam payload (scoped so its locals do not use up the chunk's registers)
+-- Peptide animation spam payload (scoped so its locals do not use up the chunk's registers)
 do
     local peptideRand, peptideUis = Random.new(), game:GetService("UserInputService")
-    local peptideGen = _G._417_gen
     local peptideMsg = "M"
     local f, k, v = "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}\u{200D}\u{1F466}", "\u{1F468}\u{200D}\u{2764}\u{FE0F}\u{200D}\u{1F48B}\u{200D}\u{1F468}", "\u{2764}\u{FE0F}"
     local budget, filler = 255 - (14 + #peptideMsg + 6), ""
@@ -633,7 +443,7 @@ do
 
     for i = 1, 2 do 
         task.spawn(function()
-            while _G._417_gen == peptideGen do
+            while true do
                 if PeptideRunning and peptideAnim then 
                     pcall(replicatesignal, peptideAnim.OnCombinedUpdate, "http=507770677"..peptideMsg..string.format("%06x", peptideRand:NextInteger(0, 0xFFFFFF))..filler, true, 0, 0.0001, 0, 0, Enum.AnimationPriority.Core, true, 255) 
                 end
@@ -649,31 +459,20 @@ config = {
     random_accuracy_min = 35,
     random_accuracy_max = 75,
     curve_method = "camera",
-    clash_dot = false,
-    aim_targeting = "mouse",
     auto_parry = false,
     auto_parry_keybind = "T",
     manual_spam = false,
+    clash_sword_jitter = true,
     animfix = true,
     spam_keybind = "E",
     spam_cps = 480,
-    spam_ver = "true spam",
     show_spam = false,
-    show_lagger = false,
-    show_ap = false,
-    show_ball_speed = true,
+    show_ball_speed = false,
+    show_ping_cps = false,
     sword_changer = false,
     sword_name = "",
-    explosion_changer = false,
-    explosion_name = "",
     avatar_spoofer = false,
     avatar_id = "",
-    others_avatar_spoofer = false,
-    others_avatar_id = "",
-    username_spoofer = false,
-    username_spoof = "",
-    others_username_spoofer = false,
-    others_username_spoof = "",
     hat_spoofer = false,
     hat_accessory_id = "",
     winstreak_spoofer = false,
@@ -685,9 +484,6 @@ config = {
     cooldown_protection = false,
     peptide_spam = false,
     peptide_keybind = "G",
-    thunder_nocd = false,
-    immortality = false,
-    immortal_mode = "triangle",
     optim = {
         headless = false,
         korblox = false,
@@ -697,97 +493,43 @@ config = {
     },
 }
 
--- serialises UDim2/Vector2 layout state to plain JSON tables
-CfgPos = {}
-function CfgPos.encUDim2(pos)
-    if typeof(pos) ~= "UDim2" then return nil end
-    return { xs = pos.X.Scale, xo = pos.X.Offset, ys = pos.Y.Scale, yo = pos.Y.Offset }
-end
-function CfgPos.decUDim2(t, default)
-    if type(t) ~= "table" then return default end
-    local xs, xo = tonumber(t.xs), tonumber(t.xo)
-    local ys, yo = tonumber(t.ys), tonumber(t.yo)
-    if not (xs and xo and ys and yo) then return default end
-    return UDim2.new(xs, xo, ys, yo)
-end
-function CfgPos.encVec2(v)
-    if typeof(v) ~= "Vector2" then return nil end
-    return { x = v.X, y = v.Y }
-end
-function CfgPos.decVec2(t, default)
-    if type(t) ~= "table" then return default end
-    local x, y = tonumber(t.x), tonumber(t.y)
-    if not (x and y) then return default end
-    return Vector2.new(x, y)
-end
-function CfgPos.cleanUDim2(t)
-    return CfgPos.encUDim2(CfgPos.decUDim2(t))
-end
-function CfgPos.cleanVec2(t)
-    return CfgPos.encVec2(CfgPos.decVec2(t))
-end
-function CfgPos.saver(key)
-    return function(pos)
-        local encoded = CfgPos.encUDim2(pos)
-        if encoded then
-            config[key] = encoded
-            SaveConfig(false)
-        end
-    end
-end
-
 local CONFIG_FILE = "vmax_config.json"
 local _loadingConfig = true
 local _saveQueued = false
 
 SaveConfig = function(immediate)
     if _loadingConfig then return end
-    if _G._417_gen ~= _configGen then return end
     if not immediate then
         if _saveQueued then return end
         _saveQueued = true
         task.delay(0.45, function()
-            if _G._417_gen ~= _configGen then return end
             _saveQueued = false
             SaveConfig(true)
         end)
         return
     end
     task.defer(function()
-        if _G._417_gen ~= _configGen then return end
         pcall(function()
             local data = {
                 auto_parry = config.auto_parry,
                 auto_parry_keybind = config.auto_parry_keybind,
-                manual_spam = config.manual_spam,
                 accuracy = config.accuracy,
                 random_accuracy_35_75 = config.random_accuracy_35_75,
                 random_accuracy_min = config.random_accuracy_min,
                 random_accuracy_max = config.random_accuracy_max,
                 curve_method = config.curve_method,
-                clash_dot = config.clash_dot,
-                aim_targeting = config.aim_targeting,
+                clash_sword_jitter = config.clash_sword_jitter,
                 animfix = config.animfix,
                 show_spam = config.show_spam,
-                show_lagger = config.show_lagger,
-                show_ap = config.show_ap,
                 show_ball_speed = config.show_ball_speed,
+                show_ping_cps = config.show_ping_cps,
                 optim = config.optim,
                 spam_keybind = config.spam_keybind,
                 spam_cps = config.spam_cps,
-                spam_ver = config.spam_ver,
                 sword_changer = config.sword_changer,
                 sword_name = config.sword_name,
-                explosion_changer = config.explosion_changer,
-                explosion_name = config.explosion_name,
                 avatar_spoofer = config.avatar_spoofer,
                 avatar_id = config.avatar_id,
-                others_avatar_spoofer = config.others_avatar_spoofer,
-                others_avatar_id = config.others_avatar_id,
-                username_spoofer = config.username_spoofer,
-                username_spoof = config.username_spoof,
-                others_username_spoofer = config.others_username_spoofer,
-                others_username_spoof = config.others_username_spoof,
                 hat_spoofer = config.hat_spoofer,
                 hat_accessory_id = config.hat_accessory_id,
                 winstreak_spoofer = config.winstreak_spoofer,
@@ -799,17 +541,6 @@ SaveConfig = function(immediate)
                 cooldown_protection = config.cooldown_protection,
                 peptide_spam = config.peptide_spam,
                 peptide_keybind = config.peptide_keybind,
-                thunder_nocd = config.thunder_nocd,
-                immortality = config.immortality,
-                immortal_mode = config.immortal_mode,
-                window_size = config.window_size,
-                window_pos = config.window_pos,
-                hud_spam_pos = config.hud_spam_pos,
-                hud_speed_pos = config.hud_speed_pos,
-                hud_peptide_pos = config.hud_peptide_pos,
-                hud_lagger_pos = config.hud_lagger_pos,
-                hud_ap_pos = config.hud_ap_pos,
-                hud_mobile_pos = config.hud_mobile_pos,
             }
             if writefile then writefile(CONFIG_FILE, HttpService:JSONEncode(data)) end
         end)
@@ -822,7 +553,6 @@ pcall(function()
         if ok and type(data) == "table" then
             if data.auto_parry ~= nil then config.auto_parry = data.auto_parry end
             if data.auto_parry_keybind then config.auto_parry_keybind = tostring(data.auto_parry_keybind) end
-            if data.manual_spam ~= nil then config.manual_spam = data.manual_spam end
             if data.accuracy ~= nil then
                 local n = tonumber(data.accuracy)
                 config.accuracy = n and math.clamp(n, 1, 100) or 65
@@ -840,19 +570,14 @@ pcall(function()
                 if n then config.random_accuracy_max = math.clamp(math.floor(n), 35, 75) end
             end
             if config.random_accuracy_min > config.random_accuracy_max then
-                config.random_accuracy_min, config.random_accuracy_max = config.random_accuracy_max, config.random_accuracy_min
+                config.random_accuracy_min = config.random_accuracy_max
             end
             if data.curve_method then config.curve_method = data.curve_method end
-            if data.clash_dot ~= nil then config.clash_dot = data.clash_dot end
-            if data.aim_targeting then
-                local mode = tostring(data.aim_targeting)
-                if mode == "mouse" or mode == "camera" then config.aim_targeting = mode end
-            end
+            if data.clash_sword_jitter ~= nil then config.clash_sword_jitter = data.clash_sword_jitter end
             if data.animfix ~= nil then config.animfix = data.animfix end
             if data.show_spam ~= nil then config.show_spam = data.show_spam end
-            if data.show_lagger ~= nil then config.show_lagger = data.show_lagger end
-            if data.show_ap ~= nil then config.show_ap = data.show_ap end
             if data.show_ball_speed ~= nil then config.show_ball_speed = data.show_ball_speed end
+            if data.show_ping_cps ~= nil then config.show_ping_cps = data.show_ping_cps end
             if type(data.optim) == "table" then
                 if data.optim.headless ~= nil then config.optim.headless = data.optim.headless end
                 if data.optim.korblox ~= nil then config.optim.korblox = data.optim.korblox end
@@ -863,24 +588,12 @@ pcall(function()
             if data.spam_keybind then config.spam_keybind = tostring(data.spam_keybind) end
             if data.spam_cps ~= nil then
                 local n = tonumber(data.spam_cps)
-                if n then config.spam_cps = math.clamp(math.floor(n), 120, 2000) end
-            end
-            if data.spam_ver ~= nil then
-                local ver = tostring(data.spam_ver)
-                if ver == "true spam" or ver == "bursts" then config.spam_ver = ver end
+                if n then config.spam_cps = math.clamp(math.floor(n) * 2, 120, 2000) end
             end
             if data.sword_changer ~= nil then config.sword_changer = data.sword_changer end
             if data.sword_name then config.sword_name = tostring(data.sword_name) end
-            if data.explosion_changer ~= nil then config.explosion_changer = data.explosion_changer end
-            if data.explosion_name then config.explosion_name = tostring(data.explosion_name) end
             if data.avatar_spoofer ~= nil then config.avatar_spoofer = data.avatar_spoofer end
             if data.avatar_id then config.avatar_id = tostring(data.avatar_id) end
-            if data.others_avatar_spoofer ~= nil then config.others_avatar_spoofer = data.others_avatar_spoofer end
-            if data.others_avatar_id then config.others_avatar_id = tostring(data.others_avatar_id) end
-            if data.username_spoofer ~= nil then config.username_spoofer = data.username_spoofer end
-            if data.username_spoof then config.username_spoof = tostring(data.username_spoof) end
-            if data.others_username_spoofer ~= nil then config.others_username_spoofer = data.others_username_spoofer end
-            if data.others_username_spoof then config.others_username_spoof = tostring(data.others_username_spoof) end
             if data.hat_spoofer ~= nil then config.hat_spoofer = data.hat_spoofer end
             if data.hat_accessory_id then config.hat_accessory_id = tostring(data.hat_accessory_id) end
             if data.winstreak_spoofer ~= nil then config.winstreak_spoofer = data.winstreak_spoofer end
@@ -908,524 +621,22 @@ pcall(function()
             if data.cooldown_protection ~= nil then config.cooldown_protection = data.cooldown_protection end
             if data.peptide_spam ~= nil then config.peptide_spam = data.peptide_spam end
             if data.peptide_keybind then config.peptide_keybind = tostring(data.peptide_keybind) end
-            if data.thunder_nocd ~= nil then config.thunder_nocd = data.thunder_nocd end
-            if data.immortality ~= nil then config.immortality = data.immortality end
-            if data.immortal_mode ~= nil then
-                local mode = tostring(data.immortal_mode)
-                if mode == "circle" or mode == "triangle" or mode == "true" then
-                    config.immortal_mode = mode
-                end
-            end
-            config.window_size = CfgPos.cleanVec2(data.window_size) or config.window_size
-            config.window_pos = CfgPos.cleanVec2(data.window_pos) or config.window_pos
-            for _, key in ipairs({
-                "hud_spam_pos", "hud_speed_pos", "hud_peptide_pos",
-                "hud_lagger_pos", "hud_ap_pos", "hud_mobile_pos",
-            }) do
-                config[key] = CfgPos.cleanUDim2(data[key]) or config[key]
-            end
         end
     end
 end)
 _loadingConfig = false
--- rewrite once so older configs pick up every current key
-SaveConfig(true)
-
-do
-    local Thunder = {
-        module = nil,
-        original = nil,
-        token = 0,
-        enabled = false,
-    }
-    _G._417_thunderNoCD = Thunder
-
-    local function findThunderModule()
-        local shared = ReplicatedStorage:FindFirstChild("Shared")
-        local abilities = shared and shared:FindFirstChild("Abilities")
-        local mod = abilities and abilities:FindFirstChild("Thunder Dash")
-        if not mod then
-            local direct = ReplicatedStorage:FindFirstChild("Abilities")
-            mod = direct and direct:FindFirstChild("Thunder Dash")
-        end
-        if not mod then return nil end
-        local ok, required = pcall(require, mod)
-        if ok and type(required) == "table" then return required end
-        return nil
-    end
-
-    local function restoreThunder()
-        local module = Thunder.module
-        local original = Thunder.original
-        if module and original then
-            pcall(function()
-                module.cooldown = original.cooldown
-                module.cooldownReductionPerUpgrade = original.cooldownReductionPerUpgrade
-                module.canBeUsed = original.canBeUsed
-                module.localOwnerActivation = original.localOwnerActivation
-            end)
-        end
-        Thunder.module = nil
-        Thunder.original = nil
-    end
-
-    local function applyThunder()
-        local module = Thunder.module or findThunderModule()
-        if not module then return false end
-        Thunder.module = module
-        if not Thunder.original then
-            Thunder.original = {
-                cooldown = rawget(module, "cooldown"),
-                cooldownReductionPerUpgrade = rawget(module, "cooldownReductionPerUpgrade"),
-                canBeUsed = rawget(module, "canBeUsed"),
-                localOwnerActivation = rawget(module, "localOwnerActivation"),
-            }
-        end
-        local originalActivation = Thunder.original.localOwnerActivation
-        module.cooldown = 0
-        module.cooldownReductionPerUpgrade = 0
-        module.canBeUsed = function()
-            return true
-        end
-        if originalActivation then
-            module.localOwnerActivation = function(...)
-                module.cooldown = 0
-                return originalActivation(...)
-            end
-        end
-        return true
-    end
-
-    _G._417_setThunderNoCD = function(enabled)
-        Thunder.enabled = enabled and true or false
-        Thunder.token = Thunder.token + 1
-        if not Thunder.enabled then
-            restoreThunder()
-            return
-        end
-        local token = Thunder.token
-        task.spawn(function()
-            while token == Thunder.token and Thunder.enabled and not Thunder.module do
-                if applyThunder() then break end
-                task.wait(0.5)
-            end
-        end)
-    end
-
-    pcall(function()
-        if _G._417_stopImmortality then _G._417_stopImmortality() end
-    end)
-
-    local Immortal = {
-        enabled = false,
-        conn = nil,
-        anchor = nil,
-        busy = false,
-        anchorReady = false,
-        cameraSubject = nil,
-        mode = config.immortal_mode or "circle",
-        parryUntil = 0,
-        parryWindow = 0.2,
-        lastParryCheck = 0,
-        syncUntil = 0,
-        nextSyncAt = 0,
-        realCF = nil,
-        realVel = nil,
-        pulses = 0,
-        lastOffset = nil,
-    }
-    _G._417_immortality = Immortal
-
-    local CircleState = {
-        Enabled = false,
-        hrp = nil,
-        desyncCF = nil,
-        desyncVel = nil,
-    }
-
-    local function getAnchor()
-        local anchor = Immortal.anchor
-        if anchor and anchor.Parent then return anchor end
-        anchor = workspace:FindFirstChild("VMax_CamAnchor")
-        if not anchor then
-            anchor = Instance.new("Part")
-            anchor.Name = "VMax_CamAnchor"
-            anchor.Size = Vector3.new(0.1, 0.1, 0.1)
-            anchor.Transparency = 1
-            anchor.CanCollide = false
-            anchor.CanQuery = false
-            anchor.CanTouch = false
-            anchor.Anchored = true
-            anchor.Massless = true
-            anchor.Parent = workspace
-        end
-        Immortal.anchor = anchor
-        return anchor
-    end
-
-    local function setSenderRate(value)
-        if type(setfflag) == "function" then
-            pcall(setfflag, "S2PhysicsSenderRate", value)
-        end
-    end
-
-    local function restoreCamera()
-        local cam = workspace.CurrentCamera
-        local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
-        if cam and Immortal.anchor and cam.CameraSubject == Immortal.anchor then
-            local subject = Immortal.cameraSubject
-            if subject == Immortal.anchor then subject = nil end
-            cam.CameraSubject = hum or subject
-        end
-        Immortal.cameraSubject = nil
-    end
-
-    local function clearAnchor()
-        restoreCamera()
-        if Immortal.anchor then
-            pcall(function() Immortal.anchor:Destroy() end)
-            Immortal.anchor = nil
-        end
-        Immortal.anchorReady = false
-    end
-
-    local function clearStaleAnchor()
-        local cam = workspace.CurrentCamera
-        local oldAnchor = workspace:FindFirstChild("VMax_CamAnchor")
-        if oldAnchor then
-            if cam and cam.CameraSubject == oldAnchor then
-                local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
-                cam.CameraSubject = hum
-            end
-            pcall(function() oldAnchor:Destroy() end)
-        end
-        if Immortal.anchor and (not Immortal.anchor.Parent or Immortal.anchor == oldAnchor) then
-            Immortal.anchor = nil
-        end
-        Immortal.anchorReady = false
-    end
-
-    local function updateAnchor(targetCF, cam)
-        local anchor = getAnchor()
-        if Immortal.anchorReady then
-            anchor.CFrame = anchor.CFrame:Lerp(targetCF, 0.3)
-        else
-            anchor.CFrame = targetCF
-            Immortal.anchorReady = true
-        end
-        if cam.CameraSubject ~= anchor then
-            if Immortal.cameraSubject == nil and cam.CameraSubject ~= anchor then
-                Immortal.cameraSubject = cam.CameraSubject
-            end
-            cam.CameraSubject = anchor
-        end
-        return anchor
-    end
-
-    local function circleTick(hrp, cam)
-        hrp.CFrame = hrp.CFrame + Vector3.new(0, 0.01, 0)
-        CircleState.hrp = hrp
-        CircleState.desyncCF = hrp.CFrame
-        CircleState.desyncVel = hrp.AssemblyLinearVelocity
-        updateAnchor(CircleState.desyncCF, cam)
-        local realCF = CircleState.desyncCF
-        local realVel = CircleState.desyncVel
-        local rotAngle = tick() * math.pi * 2 * 145 / 5
-        local offset = Vector3.new(math.cos(rotAngle) * 20, 0, math.sin(rotAngle) * 20)
-        hrp.CFrame = realCF + offset
-        hrp.AssemblyLinearVelocity = Vector3.zero
-        Immortal.pulses += 1
-        Immortal.lastOffset = offset
-        task.spawn(function()
-            RunService.RenderStepped:Wait()
-            if hrp and hrp.Parent then
-                hrp.CFrame = realCF
-                hrp.AssemblyLinearVelocity = realVel
-            end
-        end)
-    end
-
-    local function triangleTick(hrp, cam)
-        if Immortal.busy then return end
-        updateAnchor(hrp.CFrame, cam)
-        Immortal.busy = true
-        hrp.CFrame = hrp.CFrame + Vector3.new(0, 0.01, 0)
-        local look = hrp.CFrame.LookVector
-        local right = hrp.CFrame.RightVector
-        local spot = math.floor(tick() * 95) % 3
-        local triangle, velocity
-        if spot == 0 then
-            triangle = (-right * 14) + (look * 7)
-            velocity = -right * 350
-        elseif spot == 1 then
-            triangle = (right * 14) + (look * 7)
-            velocity = right * 350
-        else
-            triangle = -look * 14
-            velocity = -look * 350
-        end
-        local oldCF = hrp.CFrame
-        local oldVel = hrp.AssemblyLinearVelocity
-        hrp.CFrame = oldCF * CFrame.new(triangle)
-        hrp.AssemblyLinearVelocity = velocity
-        Immortal.pulses += 1
-        Immortal.lastOffset = triangle
-        task.spawn(function()
-            RunService.RenderStepped:Wait()
-            if hrp and hrp.Parent then
-                hrp.CFrame = oldCF
-                hrp.AssemblyLinearVelocity = oldVel
-            end
-            Immortal.busy = false
-        end)
-    end
-
-    local function trueTick(hrp, cam)
-        if Immortal.busy then return end
-        updateAnchor(hrp.CFrame, cam)
-        Immortal.busy = true
-        hrp.CFrame = hrp.CFrame + Vector3.new(0, 0.01, 0)
-        local now = os.clock()
-        local round = now * math.pi * 2 * 145 / 5
-        local height = (math.floor(now * 135) % 2 == 0) and -8 or 35
-        local radius = 25
-        local offset = Vector3.new(math.cos(round) * radius, height, math.sin(round) * radius)
-        local oldCF = hrp.CFrame
-        local oldVel = hrp.AssemblyLinearVelocity
-        hrp.CFrame = oldCF + offset
-        hrp.AssemblyLinearVelocity = Vector3.new(
-            math.sin(round) * 250,
-            (height == 35) and 280 or -280,
-            math.cos(round) * 250
-        )
-        Immortal.pulses += 1
-        Immortal.lastOffset = offset
-        task.spawn(function()
-            RunService.RenderStepped:Wait()
-            if hrp and hrp.Parent then
-                hrp.CFrame = oldCF
-                hrp.AssemblyLinearVelocity = oldVel
-            end
-            Immortal.busy = false
-        end)
-    end
-
-    local function realBallNear(origin, radius)
-        local function scan(folder)
-            if not folder or not folder.Parent then return false end
-            for _, ball in ipairs(folder:GetChildren()) do
-                if ball:GetAttribute("realBall") and (ball.Position - origin).Magnitude <= radius then
-                    return true
-                end
-            end
-            return false
-        end
-        if scan(BallsFolder) then return true end
-        return scan(cachedTrainingBalls)
-    end
-
-    local function parryableNear(origin, radius)
-        local function scan(folder)
-            if not folder or not folder.Parent then return false end
-            for _, ball in ipairs(folder:GetChildren()) do
-                if ball:GetAttribute("realBall") and (ball.Position - origin).Magnitude <= radius then
-                    if not ball:FindFirstChild("AeroDynamicSlashVFX") then
-                        local curved = false
-                        pcall(function()
-                            if BallHelper and BallHelper.ball_curved then
-                                curved = BallHelper.ball_curved(ball)
-                            end
-                        end)
-                        if not curved then return true end
-                    end
-                end
-            end
-            return false
-        end
-        if scan(BallsFolder) then return true end
-        return scan(cachedTrainingBalls)
-    end
-
-    local function openParryWindow()
-        if not Immortal.enabled then return end
-        local now = os.clock()
-        if now - Immortal.lastParryCheck < 0.05 then return end
-        Immortal.lastParryCheck = now
-        local char = LocalPlayer.Character
-        local hrp = char and char:FindFirstChild("HumanoidRootPart")
-        if not hrp then return end
-        local realCF = Immortal.realCF or hrp.CFrame
-        if not parryableNear(realCF.Position, 35) then return end
-        if now < Immortal.parryUntil then return end
-        Immortal.parryUntil = now + Immortal.parryWindow
-        Immortal.syncUntil = 0
-        setSenderRate("15")
-        hrp.CFrame = realCF
-        if Immortal.realVel then hrp.AssemblyLinearVelocity = Immortal.realVel end
-        local cam = workspace.CurrentCamera
-        if cam then updateAnchor(realCF, cam) end
-    end
-    _G._417_parryWindow = openParryWindow
-
-    local function immortalTick()
-        if not Immortal.enabled then
-            CircleState.Enabled = false
-            return
-        end
-        local char = LocalPlayer.Character
-        local hrp = char and char:FindFirstChild("HumanoidRootPart")
-        local hum = char and char:FindFirstChildOfClass("Humanoid")
-        local cam = workspace.CurrentCamera
-        if not hrp or not hum or hum.Health <= 0 or not cam then
-            CircleState.Enabled = false
-            return
-        end
-        if not is_player_alive_and_in_alive() then
-            CircleState.Enabled = false
-            return
-        end
-
-        local now = os.clock()
-        Immortal.realCF = hrp.CFrame
-        Immortal.realVel = hrp.AssemblyLinearVelocity
-        if now < Immortal.syncUntil and realBallNear(hrp.Position, 22) then
-            Immortal.syncUntil = 0
-        end
-        if now < Immortal.parryUntil or now < Immortal.syncUntil then
-            CircleState.Enabled = false
-            setSenderRate("15")
-            updateAnchor(hrp.CFrame, cam)
-            return
-        end
-
-        if now >= Immortal.nextSyncAt then
-            Immortal.nextSyncAt = now + 1.5
-            if not realBallNear(hrp.Position, 30) then
-                Immortal.syncUntil = now + 0.1
-                CircleState.Enabled = false
-                setSenderRate("15")
-                updateAnchor(hrp.CFrame, cam)
-                return
-            end
-        end
-
-        setSenderRate("15")
-        setSenderRate("1333335")
-        local mode = Immortal.mode
-        if mode == "circle" then
-            CircleState.Enabled = true
-            circleTick(hrp, cam)
-        elseif mode == "triangle" then
-            CircleState.Enabled = false
-            triangleTick(hrp, cam)
-        else
-            CircleState.Enabled = false
-            trueTick(hrp, cam)
-        end
-    end
-
-    _G._417_startImmortality = function()
-        if Immortal.enabled then return end
-        Immortal.enabled = true
-        Immortal.busy = false
-        Immortal.anchorReady = false
-        Immortal.parryUntil = 0
-        Immortal.syncUntil = 0
-        Immortal.nextSyncAt = 0
-        Immortal.pulses = 0
-        clearStaleAnchor()
-        getAnchor()
-        if not Immortal.conn then
-            Immortal.conn = VMaxTrack(RunService.Heartbeat:Connect(immortalTick))
-        end
-    end
-
-    _G._417_stopImmortality = function()
-        if not Immortal.enabled and not Immortal.conn then return end
-        Immortal.enabled = false
-        Immortal.busy = false
-        Immortal.parryUntil = 0
-        Immortal.syncUntil = 0
-        CircleState.Enabled = false
-        CircleState.hrp = nil
-        CircleState.desyncCF = nil
-        if Immortal.conn then
-            pcall(function() Immortal.conn:Disconnect() end)
-            Immortal.conn = nil
-        end
-        clearAnchor()
-        setSenderRate("15")
-    end
-
-    _G._417_setImmortalMode = function(mode)
-        mode = tostring(mode or "")
-        if mode ~= "circle" and mode ~= "triangle" and mode ~= "true" then
-            mode = "circle"
-        end
-        Immortal.mode = mode
-        Immortal.anchorReady = false
-        Immortal.parryUntil = 0
-        Immortal.syncUntil = 0
-        Immortal.nextSyncAt = 0
-        CircleState.Enabled = false
-        CircleState.hrp = nil
-        CircleState.desyncCF = nil
-    end
-
-    VMaxTrack(RunService.PreSimulation:Connect(function()
-        if Immortal.enabled and spamActive then openParryWindow() end
-    end))
-
-    pcall(function()
-        local remotes = ReplicatedStorage:FindFirstChild("Remotes")
-        local parrySuccess = remotes and remotes:FindFirstChild("ParrySuccess")
-        if parrySuccess then
-            VMaxTrack(parrySuccess.OnClientEvent:Connect(function()
-                if Immortal.enabled and os.clock() < Immortal.parryUntil then
-                    Immortal.parryUntil = os.clock() + 0.05
-                end
-            end))
-        end
-    end)
-
-    VMaxTrack(LocalPlayer.CharacterAdded:Connect(function()
-        Immortal.busy = false
-        Immortal.anchorReady = false
-        Immortal.parryUntil = 0
-        Immortal.syncUntil = 0
-        Immortal.nextSyncAt = 0
-        Immortal.realCF = nil
-        Immortal.realVel = nil
-        CircleState.Enabled = false
-        CircleState.hrp = nil
-        CircleState.desyncCF = nil
-        clearAnchor()
-    end))
-
-    clearStaleAnchor()
-    setSenderRate("15")
-
-    if config.thunder_nocd then
-        _G._417_setThunderNoCD(true)
-    end
-    if config.immortality then
-        _G._417_startImmortality()
-    end
-end
 
 VANTA_BG = Color3.fromRGB(8, 8, 8)
 VANTA_CARD = Color3.fromRGB(26, 26, 26)
 local VANTA_ELEM = Color3.fromRGB(38, 38, 38)
 local VANTA_ACTIVE = Color3.fromRGB(62, 16, 18)
 PURE_WHITE = Color3.fromRGB(255, 255, 255)
-MUTED_WHITE = Color3.fromRGB(185, 185, 185)
+local MUTED_WHITE = Color3.fromRGB(185, 185, 185)
 RED_GLOW = Color3.fromRGB(255, 40, 40)
 RED_SOFT = Color3.fromRGB(148, 22, 26)
 local RED_BORDER = Color3.fromRGB(88, 88, 88)
 
 local AnimatedGradients = {}
-local vantaAnimAccum = 0
-local VANTA_ANIM_STEP = 1 / 30
 
 ApplyVantaShimmer = function(guiObject, rotationSpeed)
     local grad = Instance.new("UIGradient")
@@ -1437,26 +648,19 @@ ApplyVantaShimmer = function(guiObject, rotationSpeed)
         ColorSequenceKeypoint.new(1.00, Color3.fromRGB(5, 5, 6)),
     })
     grad.Parent = guiObject
-    AnimatedGradients[#AnimatedGradients + 1] = { grad = grad, obj = guiObject, speed = rotationSpeed or 45 }
+    AnimatedGradients[#AnimatedGradients + 1] = { grad = grad, speed = rotationSpeed or 45 }
     return grad
 end
 
 
 StepVisualAnimations = function(dt)
-    if #AnimatedGradients == 0 then return end
-    vantaAnimAccum += math.min(dt, 0.1)
-    if vantaAnimAccum < VANTA_ANIM_STEP then return end
-    local step = vantaAnimAccum
-    vantaAnimAccum = 0
+    local step = math.min(dt, 0.05)
 
     for i = #AnimatedGradients, 1, -1 do
         local item = AnimatedGradients[i]
         local g = item.grad
         if g and g.Parent then
-            local obj = item.obj
-            if obj == nil or (obj.Parent ~= nil and obj.Visible) then
-                g.Rotation = (g.Rotation + item.speed * step) % 360
-            end
+            g.Rotation = (g.Rotation + item.speed * step) % 360
         else
             table.remove(AnimatedGradients, i)
         end
@@ -1532,6 +736,201 @@ hasBallAnywhere = function()
     return false
 end
 
+local KeySystemPassed = false
+do
+    local KeyTouch = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
+    local KeyGui = Instance.new("ScreenGui")
+    KeyGui.Name = "VMax_KeySystem"
+    KeyGui.ResetOnSpawn = false
+    KeyGui.IgnoreGuiInset = true
+    KeyGui.ZIndexBehavior = Enum.ZIndexBehavior.Global
+    KeyGui.DisplayOrder = 2000
+    local cg = game:FindFirstChild("CoreGui")
+    if cg then pcall(function() KeyGui.Parent = cg end) end
+    if not KeyGui.Parent then KeyGui.Parent = LocalPlayer:WaitForChild("PlayerGui") end
+
+    local Bg = Instance.new("Frame")
+    Bg.Size = UDim2.new(1, 0, 1, 0)
+    Bg.BackgroundColor3 = VANTA_BG
+    Bg.BackgroundTransparency = 0.12
+    Bg.BorderSizePixel = 0
+    Bg.Parent = KeyGui
+
+    local Box = Instance.new("Frame")
+    Box.AnchorPoint = Vector2.new(0.5, 0.5)
+    Box.Size = UDim2.new(0.9, 0, 0, KeyTouch and 230 or 210)
+    Box.Position = UDim2.fromScale(0.5, KeyTouch and 0.32 or 0.5)
+    Box.BackgroundColor3 = VANTA_CARD
+    Box.BorderSizePixel = 0
+    Box.Parent = Bg
+    Instance.new("UICorner", Box).CornerRadius = UDim.new(0, 0)
+    local boxConstraint = Instance.new("UISizeConstraint")
+    boxConstraint.MinSize = Vector2.new(260, 180)
+    boxConstraint.MaxSize = Vector2.new(360, KeyTouch and 230 or 210)
+    boxConstraint.Parent = Box
+    ApplyVantaShimmer(Box, 40)
+
+    local Title = Instance.new("TextLabel")
+    Title.Size = UDim2.new(0.84, 0, 0, 36)
+    Title.Position = UDim2.new(0.08, 0, 0.06, 0)
+    Title.BackgroundTransparency = 1
+    Title.Text = "Yarazen V Hybrid Evo"
+    Title.TextXAlignment = Enum.TextXAlignment.Center
+    Title.TextColor3 = PURE_WHITE
+    Title.Font = Enum.Font.ArialBold
+    Title.TextSize = 16
+    Title.Parent = Box
+
+    local actualPassword = ""
+    local isUpdatingMask = false
+
+    local TextBox = Instance.new("TextBox")
+    TextBox.Size = UDim2.new(0.84, 0, 0, KeyTouch and 46 or 42)
+    TextBox.Position = UDim2.new(0.08, 0, 0.35, 0)
+    TextBox.BackgroundColor3 = VANTA_ELEM
+    TextBox.BorderSizePixel = 0
+    TextBox.ClearTextOnFocus = false
+    TextBox.PlaceholderText = "Enter Password..."
+    TextBox.Text = ""
+    TextBox.TextColor3 = PURE_WHITE
+    TextBox.PlaceholderColor3 = MUTED_WHITE
+    TextBox.Font = Enum.Font.ArialBold
+    TextBox.TextSize = KeyTouch and 17 or 15
+    TextBox.Parent = Box
+    Instance.new("UICorner", TextBox).CornerRadius = UDim.new(0, 0)
+
+    VMaxTrack(TextBox:GetPropertyChangedSignal("Text"):Connect(function()
+        if isUpdatingMask then return end
+        isUpdatingMask = true
+        local current = TextBox.Text
+        local bulletCount = 0
+        for _ in utf8.graphemes(current) do
+            bulletCount += 1
+        end
+        local prevCount = utf8.len(actualPassword) or 0
+        if current == "" then
+            actualPassword = ""
+        elseif bulletCount > prevCount then
+            local addedStart = utf8.offset(current, prevCount + 1)
+            local addedText = addedStart and string.sub(current, addedStart) or ""
+            addedText = addedText:gsub("•", "")
+            actualPassword = actualPassword .. addedText
+        elseif bulletCount < prevCount then
+            local cutIdx = utf8.offset(current, bulletCount + 1)
+            actualPassword = cutIdx and string.sub(actualPassword, 1, cutIdx - 1) or ""
+        end
+        TextBox.Text = string.rep("•", utf8.len(actualPassword) or 0)
+        isUpdatingMask = false
+    end))
+
+    local SubmitBtn = Instance.new("TextButton")
+    SubmitBtn.Size = UDim2.new(0.84, 0, 0, KeyTouch and 46 or 42)
+    SubmitBtn.Position = UDim2.new(0.08, 0, 0.67, 0)
+    SubmitBtn.BackgroundColor3 = RED_SOFT
+    SubmitBtn.BorderSizePixel = 0
+    SubmitBtn.Text = "Verify"
+    SubmitBtn.TextColor3 = PURE_WHITE
+    SubmitBtn.Font = Enum.Font.ArialBold
+    SubmitBtn.TextSize = KeyTouch and 16 or 14
+    SubmitBtn.AutoButtonColor = false
+    SubmitBtn.Parent = Box
+    Instance.new("UICorner", SubmitBtn).CornerRadius = UDim.new(0, 0)
+    ApplyVantaShimmer(SubmitBtn, 70)
+
+    local function ShowUnlockedScreen()
+        for _, child in ipairs(Box:GetChildren()) do
+            if not child:IsA("UIGradient") and not child:IsA("UICorner") and not child:IsA("UISizeConstraint") then
+                child:Destroy()
+            end
+        end
+
+        boxConstraint.MaxSize = Vector2.new(390, 190)
+        Box.Size = UDim2.new(0.92, 0, 0, 190)
+        Box.Position = UDim2.fromScale(0.5, 0.5)
+        Box.BackgroundColor3 = VANTA_BG
+
+        local unlockedLabel = Instance.new("TextLabel")
+        unlockedLabel.Size = UDim2.new(1, -24, 0, 36)
+        unlockedLabel.Position = UDim2.new(0, 12, 0.34, 0)
+        unlockedLabel.BackgroundTransparency = 1
+        unlockedLabel.Text = "Yarazen V Hybrid Evo Active."
+        unlockedLabel.TextColor3 = PURE_WHITE
+        unlockedLabel.Font = Enum.Font.ArialBold
+        unlockedLabel.TextSize = 15
+        unlockedLabel.TextScaled = true
+        unlockedLabel.TextTransparency = 1
+        unlockedLabel.Parent = Box
+        local ulConstraint = Instance.new("UITextSizeConstraint")
+        ulConstraint.MaxTextSize = 15
+        ulConstraint.MinTextSize = 11
+        ulConstraint.Parent = unlockedLabel
+
+        local barBg = Instance.new("Frame")
+        barBg.Size = UDim2.new(0.80, 0, 0, 4)
+        barBg.Position = UDim2.new(0.10, 0, 0.72, 0)
+        barBg.BackgroundColor3 = VANTA_ELEM
+        barBg.BorderSizePixel = 0
+        barBg.Parent = Box
+        Instance.new("UICorner", barBg).CornerRadius = UDim.new(0, 0)
+
+        local barFill = Instance.new("Frame")
+        barFill.Size = UDim2.new(0, 0, 1, 0)
+        barFill.BackgroundColor3 = RED_GLOW
+        barFill.BorderSizePixel = 0
+        barFill.Parent = barBg
+        Instance.new("UICorner", barFill).CornerRadius = UDim.new(0, 0)
+
+        TweenService:Create(unlockedLabel, TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { TextTransparency = 0 }):Play()
+        TweenService:Create(barFill, TweenInfo.new(1.05, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Size = UDim2.new(1, 0, 1, 0) }):Play()
+
+        task.wait(1.2)
+        TweenService:Create(Bg, TweenInfo.new(0.25), { BackgroundTransparency = 1 }):Play()
+        task.wait(0.27)
+        KeyGui:Destroy()
+        KeySystemPassed = true
+    end
+
+    local keyStepConn = VMaxTrack(RunService.Heartbeat:Connect(function(dt)
+        if KeyGui and KeyGui.Parent then
+            StepVisualAnimations(dt)
+        end
+    end))
+
+    local verified = false
+    local connection
+    local enterConn
+    local function TryVerify()
+        if verified then return end
+        if actualPassword == "vmaxe" then
+            verified = true
+            if connection then connection:Disconnect() end
+            if enterConn then enterConn:Disconnect() end
+            task.spawn(ShowUnlockedScreen)
+        else
+            actualPassword = ""
+            isUpdatingMask = true
+            TextBox.Text = ""
+            TextBox.PlaceholderText = "Incorrect Password!"
+            isUpdatingMask = false
+            local origPos = Box.Position
+            for _ = 1, 3 do
+                Box.Position = origPos + UDim2.fromOffset(-6, 0)
+                task.wait(0.03)
+                Box.Position = origPos + UDim2.fromOffset(6, 0)
+                task.wait(0.03)
+            end
+            Box.Position = origPos
+        end
+    end
+
+    connection = VMaxTrack(SubmitBtn.MouseButton1Click:Connect(TryVerify))
+    enterConn = VMaxTrack(TextBox.FocusLost:Connect(function(enterPressed)
+        if enterPressed then TryVerify() end
+    end))
+
+    repeat task.wait(0.05) until KeySystemPassed
+    if keyStepConn then keyStepConn:Disconnect() end
+end
 
 VMaxDiag = { shown = false, buildBroken = false }
 
@@ -1582,7 +981,7 @@ function VMaxDiag.fatal(message)
         title.TextColor3 = PURE_WHITE
         title.TextXAlignment = Enum.TextXAlignment.Left
         title.LayoutOrder = 1
-        title.Text = "v-max xtreme red - load error"
+        title.Text = "Yarazen V Hybrid Evo - load error"
         title.Parent = frame
 
         local body = Instance.new("TextLabel")
@@ -1923,86 +1322,17 @@ do
     if not irisParent then
         irisParent = LocalPlayer:WaitForChild("PlayerGui")
     end
-    local rootsBefore = {}
-    for _, child in ipairs(irisParent:GetChildren()) do
-        if child.Name == "Iris_Root" then
-            rootsBefore[child] = true
-        end
-    end
     local initOk, initErr = pcall(Iris.Init, irisParent, nil, true)
     if not initOk then
         VMaxDiag.fatal("Iris.Init failed for parent " .. tostring(irisParent) .. ":\n" .. tostring(initErr))
         return
-    end
-    local uiRoot = nil
-    for _, child in ipairs(irisParent:GetChildren()) do
-        if child.Name == "Iris_Root" and not rootsBefore[child] then
-            uiRoot = child
-        end
-    end
-    if not uiRoot then
-        for _, child in ipairs(irisParent:GetChildren()) do
-            if child.Name == "Iris_Root" then
-                uiRoot = child
-            end
-        end
-    end
-    local function tagOwnedRoot(root)
-        if root then
-            root:SetAttribute("VMaxOwner", _configGen)
-            _G._417_uiRoot = root
-        end
-    end
-    tagOwnedRoot(uiRoot)
-    local irisInternal = Iris.Internal
-    if irisInternal then
-        _G._417_irisInternal = irisInternal
-    end
-    if irisInternal and type(irisInternal._generateRootInstance) == "function"
-        and not irisInternal.__vmaxRootTagged then
-        irisInternal.__vmaxRootTagged = true
-        local originalGenerateRoot = irisInternal._generateRootInstance
-        irisInternal._generateRootInstance = function(...)
-            originalGenerateRoot(...)
-            tagOwnedRoot(irisInternal._rootInstance)
-        end
-    end
-    if irisInternal then
-        pcall(VMaxStopIrisCycles, irisInternal)
-    end
-    VMaxSweepStaleUi(_configGen)
-    VMaxWatchStrayUi(_configGen)
-    for _, delay in ipairs({ 1, 4, 10 }) do
-        task.delay(delay, function()
-            if _G._417_gen == _configGen then
-                VMaxSweepStaleUi(_configGen)
-            end
-        end)
     end
     print("[V-Max] Iris initialised in " .. tostring(irisParent))
 end
 
 _G._417_shutdown = function()
     pcall(function()
-        local cleanups = _G._417_cleanups
-        _G._417_cleanups = {}
-        if type(cleanups) == "table" then
-            for _, fn in ipairs(cleanups) do
-                pcall(fn)
-            end
-        end
-    end)
-    pcall(function()
         Iris.Shutdown()
-    end)
-    pcall(function()
-        if DisableUsernameSpoofer then DisableUsernameSpoofer() end
-    end)
-    pcall(function()
-        if _G._417_stopImmortality then _G._417_stopImmortality() end
-    end)
-    pcall(function()
-        if _G._417_setThunderNoCD then _G._417_setThunderNoCD(false) end
     end)
     pcall(function()
         for _, d in ipairs(workspace:GetDescendants()) do
@@ -2131,7 +1461,6 @@ Notify = function(title, content, duration)
         if not VMaxToastGui or not VMaxToastGui.Parent then
             local gui = Instance.new("ScreenGui")
             gui.Name = "VMax_Notifications"
-            gui:SetAttribute("VMaxGen", _configGen)
             gui.ResetOnSpawn = false
             gui.IgnoreGuiInset = true
             gui.DisplayOrder = 1000
@@ -2233,7 +1562,7 @@ Notify = function(title, content, duration)
         titleLabel.TextSize = 13
         titleLabel.TextColor3 = PURE_WHITE
         titleLabel.TextXAlignment = Enum.TextXAlignment.Left
-        titleLabel.Text = tostring(title or "v-max xtreme red")
+        titleLabel.Text = tostring(title or "Yarazen V Hybrid Evo")
         titleLabel.LayoutOrder = 1
         titleLabel.Parent = card
 
@@ -2266,24 +1595,21 @@ VMaxApplyIrisBackground = nil
 do
     local BG_IMAGE_NAME = "vmax_bg.jpg"
 
-    local VMaxBase64Lookup = {}
-    do
-        local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-        for i = 1, 64 do
-            VMaxBase64Lookup[string.byte(alphabet, i)] = i - 1
-        end
-    end
-
     local function VMaxBase64Decode(data)
-        local length = #data
-        local out = table.create((length * 3) // 4)
+        local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+        local lookup = {}
+        for i = 1, 64 do
+            lookup[alphabet:sub(i, i)] = i - 1
+        end
+
+        local out = {}
         local buffer, bits = 0, 0
-        for i = 1, length do
-            local byte = string.byte(data, i)
-            if byte == 61 then
+        for i = 1, #data do
+            local ch = data:sub(i, i)
+            if ch == "=" then
                 break
             end
-            local value = VMaxBase64Lookup[byte]
+            local value = lookup[ch]
             if value then
                 buffer = buffer * 64 + value
                 bits += 6
@@ -2537,7 +1863,8 @@ VMaxTrack(Iris:Connect(function()
     end
 end))
 
-local ParryLocked, ParryCooldownActive, ParryProcessing, EnableSwordChanger, DisableSwordChanger, EnableExplosionChanger, DisableExplosionChanger, HatSpoofer, ApplyHatAccessory, EnableHatSpoofer, DisableHatSpoofer, UpdateWinstreakDisplay, EnableWinstreakSpoofer, DisableWinstreakSpoofer, UpdateKorbloxHeadless, StartNoRender, StopNoRender, ApplyFPSBoost, AntiLagTick, MakeDraggable, MainFrame, SetButtonActive, StatusBtn, StatusLabel, spamActive, SpamAcc, ToggleSpam, TriggerSpamAnimation, ballStats, GetBallSpeed, SpeedFrame, SpeedLabel, TogglePeptideFromKeybind, Connections, BallHelper, CurrentTarget, Ball_Zoomies_Cache, Tracked_Ball, Real_Ball_Position, linear_predict, Snapshot, IsInClash, BallSpeedRows, BallSpeedPeaks, UpdateBallSpeedHUD
+-- ==== sword + cosmetics (scoped: keeps the main chunk under Luau's 200-local limit) ====
+local ParryLocked, ParryCooldownActive, ParryProcessing, EnableSwordChanger, DisableSwordChanger, HatSpoofer, ApplyHatAccessory, EnableHatSpoofer, DisableHatSpoofer, UpdateWinstreakDisplay, EnableWinstreakSpoofer, DisableWinstreakSpoofer, UpdateKorbloxHeadless, StartNoRender, StopNoRender, ApplyFPSBoost, AntiLagTick, MakeDraggable, MainFrame, SetButtonActive, StatusBtn, StatusLabel, spamActive, SpamAcc, realSpamTimestamps, cpsHead, liveMeasuredCPS, ToggleSpam, StatsFrame, StatsLabel, ballStats, GetBallSpeed, SpeedFrame, SpeedLabel, TogglePeptideFromKeybind, Connections, BallHelper, CurrentTarget, Ball_Zoomies_Cache, Tracked_Ball, Real_Ball_Position, linear_predict, Snapshot, clashJitterTimer, nextClashJitterInterval, origRightShoulderC0, jitterActiveOffset, IsInClash
 do
 local SwordAPI = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SwordAPI")
 local Achaotic_SwordAPI = SwordAPI
@@ -2577,19 +1904,6 @@ local function StopAnimation(animationtrack)
     animationtrack:Stop(StopFadeTime)
 end
 
-local function RegisterAnimTrack(track)
-    if not track then return end
-    _G._417_animTracks = _G._417_animTracks or {}
-    local tracks = _G._417_animTracks
-    for _, existing in ipairs(tracks) do
-        if existing == track then return end
-    end
-    tracks[#tracks + 1] = track
-    while #tracks > 8 do
-        table.remove(tracks, 1)
-    end
-end
-
 local function PlayGrabAnimation(animationtrack)
     local timesParried = ReplionDATA and ReplionDATA:Get("timesParried") or 0
     local IsVaild = (timesParried and timesParried >= 0 and timesParried <= 4) and true or false
@@ -2625,12 +1939,8 @@ local function GetParryAnimation(swordName)
         end
     end
     if not animation then
-        local apiModule = ReplicatedStorage.Shared:FindFirstChild("SwordAPI")
-        local collection = apiModule and apiModule:FindFirstChild("Collection")
-        local defaultCollection = collection and collection:FindFirstChild("Default")
-        if defaultCollection then
-            animation = defaultCollection:FindFirstChild("GrabParry") or defaultCollection:FindFirstChild("Grab")
-        end
+        local defaultCollection = SwordAPI.Collection.Default
+        animation = defaultCollection and (defaultCollection:FindFirstChild("GrabParry") or defaultCollection:FindFirstChild("Grab"))
     end
     AnimationFixService.Cache[cacheKey] = animation
     return animation
@@ -2668,11 +1978,14 @@ do
         local attemptAt = os.clock()
         cd.lastAttemptAt = attemptAt
         cd.pendingToken = cd.pendingToken + 1
-        task.delay(0.25, function()
+        local token = cd.pendingToken
+        task.delay(0.75, function()
             local current = _G._417_cdGuard
+            if current.pendingToken ~= token then return end
             local success = _G._417_parrySuccessAt
-            if success and success >= attemptAt then return end
-            current.failedAt = os.clock()
+            if not success or success < attemptAt then
+                current.failedAt = os.clock()
+            end
         end)
     end
 end
@@ -2694,12 +2007,7 @@ local function PlayParry_Animation()
     end
     local animation = GetParryAnimation(currentSword)
     if not animation then
-        local apiModule = ReplicatedStorage.Shared:FindFirstChild("SwordAPI")
-        local collection = apiModule and apiModule:FindFirstChild("Collection")
-        local defaultCollection = collection and collection:FindFirstChild("Default")
-        if defaultCollection then
-            animation = defaultCollection:FindFirstChild("GrabParry") or defaultCollection:FindFirstChild("Grab")
-        end
+        animation = SwordAPI.Collection.Default:FindFirstChild("GrabParry")
         if not animation then return end
     end
     if AnimationController then
@@ -2707,17 +2015,11 @@ local function PlayParry_Animation()
             if track:GetAttribute("SuccessParry") then pcall(StopAnimation, track) end
         end
         local ok, GrabParry = pcall(function() return AnimationController:LoadAnimation(animator, animation, true) end)
-        if ok and GrabParry then
-            RegisterAnimTrack(GrabParry)
-            PlayGrabAnimation(GrabParry)
-        end
+        if ok and GrabParry then PlayGrabAnimation(GrabParry) end
     else
-        local ok, track = pcall(function() return animator:LoadAnimation(animation) end)
-        if ok and track then
-            track.Priority = Enum.AnimationPriority.Action4
-            RegisterAnimTrack(track)
-            track:Play(0, 1, 1)
-        end
+        local track = animator:LoadAnimation(animation)
+        track.Priority = Enum.AnimationPriority.Action4
+        track:Play(0, 1, 1)
     end
 end
 
@@ -2736,20 +2038,6 @@ local function SpamParry_Animation()
     end)
 end
 
-local lastAnimTime = 0
-local ANIM_INTERVAL = 0.03
-
-TriggerSpamAnimation = function()
-    if isInLobby() and not hasBallAnywhere() then return end
-    if config.animfix then
-        local now = os.clock()
-        if now - lastAnimTime >= ANIM_INTERVAL then
-            lastAnimTime = now
-            SpamParry_Animation()
-        end
-    end
-end
-
 pcall(function()
     local m1StopRemote = ReplicatedStorage.Remotes:FindFirstChild("M1Stop")
     if m1StopRemote then
@@ -2760,8 +2048,6 @@ end)
 pcall(function()
     VMaxTrack(ReplicatedStorage.Remotes.ParrySuccess.OnClientEvent:Connect(function()
         _G._417_parrySuccessAt = os.clock()
-        _G._417_lastParrySuccessBall = _G._417_lastParryBall
-        _G._417_lastParrySuccessAt = _G._417_parrySuccessAt
         local cd = _G._417_cdGuard
         if cd then
             cd.failedAt = 0
@@ -2801,7 +2087,6 @@ do
         cd.parryingLast = character:GetAttribute("Parrying")
         cd.parryConn = character:GetAttributeChangedSignal("Parrying"):Connect(function()
             local value = character:GetAttribute("Parrying")
-            if value == true and _G._417_parryWindow then _G._417_parryWindow() end
             local state = _G._417_cdGuard
             if not state then return end
             if state.parryingLast == true and value == false then
@@ -2902,7 +2187,6 @@ local function Skin_Set_Sword()
     end)
 
     Skin_State.ApplyingSword = false
-    _G._417_swordSpoofed = Skin_State.SwordModel
 
     local expected = Skin_State.SwordAnimations ~= "" and Skin_State.SwordAnimations or Skin_State.SwordModel
     task.delay(0.7, function()
@@ -3063,37 +2347,6 @@ local function Skin_Initialize()
     end
 end
 
-local function Skin_Uninstall()
-    Skin_State.Enabled = false
-    if Skin_State.ConnEquipAttr then
-        pcall(function() Skin_State.ConnEquipAttr:Disconnect() end)
-        Skin_State.ConnEquipAttr = nil
-    end
-    if Skin_State.ConnCharAdded then
-        pcall(function() Skin_State.ConnCharAdded:Disconnect() end)
-        Skin_State.ConnCharAdded = nil
-    end
-    for _, Entries in pairs(Skin_State.Installed) do
-        for _, Entry in ipairs(Entries) do
-            pcall(function()
-                if Entry.Wrap then Entry.Wrap:Disconnect() end
-            end)
-            pcall(function()
-                if Entry.Orig then Entry.Orig:Enable() end
-            end)
-            Skin_State.HookedFuncs[Entry.OrigFn] = nil
-            Skin_State.HookedFuncs[Entry.WrapFn] = nil
-        end
-    end
-    Skin_State.Installed = {}
-    Skin_State.HookedFuncs = {}
-    Skin_State.Initialized = false
-    Skin_State.Controller = nil
-    Skin_State.SwordModel = ""
-    Skin_State.SwordAnimations = ""
-    Skin_State.SwordFX = ""
-end
-
 local function Sync_Skin_Changer(enabled, swordName)
     if enabled ~= nil then
         Skin_State.Enabled = enabled and true or false
@@ -3124,74 +2377,14 @@ local SwordChanger = {
     originalSword = nil,
 }
 
--- The game tags the sword model it actually equipped with _equippedSword and
--- its name is what the player sees. SwordSkins.CurrentlySelected is only
--- inventory data and can disagree with the equipped sword, so it is never used
--- as the restore target.
-local function GetEquippedSwordName()
-    local char = LocalPlayer.Character
-    if not char then return nil end
-    local ok, models = pcall(function()
-        return char:QueryDescendants(">Model[$_equippedSword]")
-    end)
-    if ok and type(models) == "table" then
-        for _, model in ipairs(models) do
-            if model and type(model.Name) == "string" and model.Name ~= "" then
-                return model.Name
-            end
-        end
-    end
-    local attr = char:GetAttribute("CurrentlyEquippedSword")
-    if type(attr) == "string" and attr ~= "" then
-        return attr
-    end
-    local controller = Skin_State.Controller
-    local current = controller and controller.CharacterSword
-    if type(current) == "string" and current ~= "" then
-        return current
-    end
-    return nil
-end
-
-local function GetOriginalSwordName()
-    local spoofed = _G._417_swordSpoofed
-    local equipped = GetEquippedSwordName()
-    if type(equipped) == "string" and equipped ~= "" and equipped ~= spoofed then
-        return equipped
-    end
-    local cached = _G._417_swordOriginal
-    if type(cached) == "string" and cached ~= "" and cached ~= spoofed then
-        return cached
-    end
-    return nil
-end
-
 EnableSwordChanger = function(name)
     if type(name) ~= "string" or name == "" then return end
     if SwordChanger.enabled and SwordChanger.swordName == name then return end
     if not SwordChanger.enabled then
-        local original = GetOriginalSwordName()
-        if not original then
-            SwordChanger.swordName = name
-            task.spawn(function()
-                for _ = 1, 40 do
-                    task.wait(0.25)
-                    if SwordChanger.enabled or SwordChanger.swordName ~= name then return end
-                    local retryOriginal = GetOriginalSwordName()
-                    if retryOriginal then
-                        SwordChanger.originalSword = retryOriginal
-                        _G._417_swordOriginal = retryOriginal
-                        SwordChanger.enabled = true
-                        Sync_Skin_Changer(true, name)
-                        return
-                    end
-                end
-                if SwordChanger.swordName == name then SwordChanger.swordName = "" end
-            end)
-            return
+        local char = LocalPlayer.Character
+        if char then
+            SwordChanger.originalSword = char:GetAttribute("CurrentlyEquippedSword")
         end
-        SwordChanger.originalSword = original
-        _G._417_swordOriginal = original
     end
     SwordChanger.enabled = true
     SwordChanger.swordName = name
@@ -3204,167 +2397,27 @@ end
 
 DisableSwordChanger = function()
     local wasEnabled = SwordChanger.enabled
-    local restore = SwordChanger.originalSword or _G._417_swordOriginal
-    if type(restore) ~= "string" or restore == "" then restore = nil end
-    local hadPending = restore ~= nil
+    local restore = SwordChanger.originalSword
     SwordChanger.enabled = false
     Sync_Skin_Changer(false, nil)
-    if (wasEnabled or hadPending) and restore and restore ~= "" then
+    if wasEnabled and restore and restore ~= "" and LocalPlayer.Character then
         local char = LocalPlayer.Character
-        if char then
-            Skin_State.ApplyingSword = true
-            pcall(function()
-                if Achaotic_SwordInstances and type(Achaotic_SwordInstances.EquipSwordTo) == "function" then
-                    Achaotic_SwordInstances:EquipSwordTo(char, restore)
-                end
-                char:SetAttribute("CurrentlyEquippedSword", restore)
-                local rem = ReplicatedStorage.Remotes:FindFirstChild("FireSwordInfo")
-                if rem and rem:IsA("RemoteEvent") then
-                    rem:FireServer(restore)
-                end
-                _G._417_swordOriginal = nil
-                _G._417_swordSpoofed = nil
-            end)
-            Skin_State.ApplyingSword = false
-        else
-            _G._417_swordOriginal = restore
-        end
-    else
-        _G._417_swordOriginal = nil
-        _G._417_swordSpoofed = nil
+        Skin_State.ApplyingSword = true
+        pcall(function()
+            if Achaotic_SwordInstances and type(Achaotic_SwordInstances.EquipSwordTo) == "function" then
+                Achaotic_SwordInstances:EquipSwordTo(char, restore)
+            end
+            char:SetAttribute("CurrentlyEquippedSword", restore)
+            local rem = ReplicatedStorage.Remotes:FindFirstChild("FireSwordInfo")
+            if rem and rem:IsA("RemoteEvent") then
+                rem:FireServer(restore)
+            end
+        end)
+        Skin_State.ApplyingSword = false
     end
     SwordChanger.swordName = ""
     SwordChanger.originalSword = nil
-    Skin_Uninstall()
 end
-
-_G._417_disableSwordChanger = DisableSwordChanger
-_G._417_enableSwordChanger = EnableSwordChanger
-RegisterCleanup(DisableSwordChanger)
-
-local ExplosionChanger = {
-    enabled = false,
-    name = "",
-    module = nil,
-    original = nil,
-    hook = nil,
-    prefetchTried = {},
-}
-
-local function Explosion_GetModule()
-    if ExplosionChanger.module then return ExplosionChanger.module end
-    local ok, mod = pcall(function()
-        local old = (getthreadidentity and getthreadidentity()) or 2
-        if setthreadidentity then pcall(setthreadidentity, 2) end
-        local m = require(ReplicatedStorage.Controllers.VFXController)
-        if setthreadidentity then pcall(setthreadidentity, old) end
-        return m
-    end)
-    if ok and type(mod) == "table" and type(mod.PlayExplosion) == "function" then
-        ExplosionChanger.module = mod
-        return mod
-    end
-    return nil
-end
-
-local function Explosion_IsLocal(a, k)
-    local char = LocalPlayer.Character
-    if a ~= nil then
-        return a == LocalPlayer or a == char
-    end
-    return k ~= nil and k == char
-end
-
-local function Explosion_InstallHook()
-    local mod = Explosion_GetModule()
-    if not mod then return false end
-    if ExplosionChanger.original then return true end
-    ExplosionChanger.original = mod.PlayExplosion
-    ExplosionChanger.hook = function(l, K, p, E, k, a, d, ...)
-        local original = ExplosionChanger.original
-        if not original then return end
-        local chosen = ExplosionChanger.name
-        if ExplosionChanger.enabled and chosen ~= "" and chosen ~= K and Explosion_IsLocal(a, k) then
-            return original(l, chosen, p, E, k, a, d, ...)
-        end
-        return original(l, K, p, E, k, a, d, ...)
-    end
-    mod.PlayExplosion = ExplosionChanger.hook
-    return true
-end
-
-local function Explosion_ResolveName(raw)
-    if type(raw) ~= "string" or raw == "" then return nil end
-    local list = {}
-    local misc = ReplicatedStorage:FindFirstChild("Misc")
-    local data = misc and misc:FindFirstChild("DataExplosions")
-    if data then
-        for _, child in ipairs(data:GetChildren()) do
-            list[#list + 1] = child.Name
-        end
-    end
-    if #list == 0 then return raw end
-    local lower = raw:lower()
-    for _, name in ipairs(list) do
-        if name:lower() == lower then return name end
-    end
-    for _, name in ipairs(list) do
-        if name:lower():find(lower, 1, true) then return name end
-    end
-    return nil
-end
-
-local function Explosion_Prefetch(name)
-    if name == "" or ExplosionChanger.prefetchTried[name] then return end
-    ExplosionChanger.prefetchTried[name] = true
-    task.spawn(function()
-        local ok = pcall(function()
-            local old = (getthreadidentity and getthreadidentity()) or 2
-            if setthreadidentity then pcall(setthreadidentity, 2) end
-            local mod = require(ReplicatedStorage.Shared.ReplicatedInstances.Explosions)
-            if setthreadidentity then pcall(setthreadidentity, old) end
-            if type(mod) == "table" and type(mod.GetInstance) == "function" then
-                mod:GetInstance(name)
-            end
-        end)
-        if not ok then ExplosionChanger.prefetchTried[name] = nil end
-    end)
-end
-
-EnableExplosionChanger = function(name)
-    if type(name) ~= "string" or name == "" then return false end
-    local resolved = Explosion_ResolveName(name)
-    if not resolved then return false end
-    name = resolved
-    if ExplosionChanger.enabled and ExplosionChanger.name == name then return true end
-    ExplosionChanger.enabled = true
-    ExplosionChanger.name = name
-    Explosion_Prefetch(name)
-    task.spawn(function()
-        for _ = 1, 20 do
-            if not ExplosionChanger.enabled or ExplosionChanger.name ~= name then return end
-            if Explosion_InstallHook() then return end
-            task.wait(0.5)
-        end
-    end)
-    return true
-end
-
-DisableExplosionChanger = function()
-    ExplosionChanger.enabled = false
-    ExplosionChanger.name = ""
-    local mod = ExplosionChanger.module
-    if mod and ExplosionChanger.hook and mod.PlayExplosion == ExplosionChanger.hook then
-        mod.PlayExplosion = ExplosionChanger.original
-    end
-    ExplosionChanger.original = nil
-    ExplosionChanger.hook = nil
-end
-
-_G._417_explosionChanger = ExplosionChanger
-_G._417_enableExplosion = EnableExplosionChanger
-_G._417_disableExplosion = DisableExplosionChanger
-RegisterCleanup(DisableExplosionChanger)
 
 HatSpoofer = {
     enabled = false,
@@ -3487,7 +2540,7 @@ EnableHatSpoofer = function(rawId, notifyOnSuccess)
     local id = ParseAccessoryId(rawId)
     if not id then
         if notifyOnSuccess then
-            Notify("v-max xtreme red", "Enter a valid Hat Accessory ID first.", 4)
+            Notify("Yarazen V Hybrid Evo", "Enter a valid Hat Accessory ID first.", 4)
         end
         return false
     end
@@ -3513,9 +2566,9 @@ EnableHatSpoofer = function(rawId, notifyOnSuccess)
         end
         if notifyOnSuccess then
             if okApplied then
-                Notify("v-max xtreme red", "equipped hat ID: " .. tostring(id), 3)
+                Notify("Yarazen V Hybrid Evo", "Equipped Hat ID: " .. tostring(id), 3)
             else
-                Notify("v-max xtreme red", "could not load accessory ID " .. tostring(id) .. ".", 4)
+                Notify("Yarazen V Hybrid Evo", "Could not load accessory ID " .. tostring(id) .. ".", 4)
             end
         end
     end)
@@ -3532,7 +2585,6 @@ DisableHatSpoofer = function()
         ClearSpoofedHats(LocalPlayer.Character)
     end
 end
-RegisterCleanup(DisableHatSpoofer)
 
 local WinstreakSpoofer = {
     enabled = false,
@@ -3680,27 +2732,12 @@ DisableWinstreakSpoofer = function()
     WinstreakSpoofer.originalIcon = nil
     WinstreakSpoofer.originalEnabled = nil
 end
-RegisterCleanup(DisableWinstreakSpoofer)
 
 local PlayerCosmeticsCleanup = {}
-
-local function GetPersistedCosmetics()
-    local store = _G._417_cosmeticsCleanup
-    if type(store) ~= "table" then
-        store = setmetatable({}, { __mode = "k" })
-        _G._417_cosmeticsCleanup = store
-    end
-    return store
-end
 
 local function SaveOriginalMeshes(char)
     local rightLeg = char:FindFirstChild("RightLeg") or char:FindFirstChild("Right Leg")
     if not rightLeg then return end
-    local store = GetPersistedCosmetics()
-    if store[char] and store[char].rightLegChildren then
-        PlayerCosmeticsCleanup[char] = store[char]
-        return
-    end
     if not PlayerCosmeticsCleanup[char] then PlayerCosmeticsCleanup[char] = {} end
     if not PlayerCosmeticsCleanup[char].rightLegChildren then
         PlayerCosmeticsCleanup[char].rightLegChildren = {}
@@ -3713,7 +2750,6 @@ local function SaveOriginalMeshes(char)
                 })
             end
         end
-        store[char] = PlayerCosmeticsCleanup[char]
     end
 end
 
@@ -3736,9 +2772,8 @@ local function RestoreOriginalMeshes(char)
     for _, child in ipairs(rightLeg:GetChildren()) do
         if child:IsA("SpecialMesh") then child:Destroy() end
     end
-    local entry = PlayerCosmeticsCleanup[char] or GetPersistedCosmetics()[char]
-    if entry and entry.rightLegChildren then
-        for _, data in ipairs(entry.rightLegChildren) do
+    if PlayerCosmeticsCleanup[char] and PlayerCosmeticsCleanup[char].rightLegChildren then
+        for _, data in ipairs(PlayerCosmeticsCleanup[char].rightLegChildren) do
             local mesh = Instance.new("SpecialMesh")
             mesh.MeshId = data.MeshId
             mesh.TextureId = data.TextureId
@@ -3773,255 +2808,56 @@ UpdateKorbloxHeadless = function(char)
     if config.optim.headless then ApplyHeadlessMesh(char) else RestoreHead(char) end
 end
 
-local function ResetKorbloxHeadless()
-    local char = LocalPlayer.Character
-    if not char then return end
-    pcall(RestoreOriginalMeshes, char)
-    pcall(RestoreHead, char)
-end
-RegisterCleanup(ResetKorbloxHeadless)
-
 if LocalPlayer.Character then UpdateKorbloxHeadless(LocalPlayer.Character) end
 VMaxTrack(LocalPlayer.CharacterAdded:Connect(function(newChar)
-    local store = GetPersistedCosmetics()
     for oldChar in pairs(PlayerCosmeticsCleanup) do
-        if oldChar ~= newChar then
-            PlayerCosmeticsCleanup[oldChar] = nil
-            store[oldChar] = nil
-        end
+        if oldChar ~= newChar then PlayerCosmeticsCleanup[oldChar] = nil end
     end
     task.delay(0.5, function() UpdateKorbloxHeadless(newChar) end)
-    VMaxTrack(newChar.Destroying:Connect(function()
-        PlayerCosmeticsCleanup[newChar] = nil
-        store[newChar] = nil
-    end))
+    VMaxTrack(newChar.Destroying:Connect(function() PlayerCosmeticsCleanup[newChar] = nil end))
 end))
 
-do
-    local Ignored_VFX = {
-        "BallEmit","Upgrade","Arch2","MaxHook","Wave","Totem","TotemRange",
-        "InfinityFX","maxTransmission","transmissionpart","Tornado","Barrier",
-        "GUARDIAN_DRAGON","DRAGON_POSITIONER","SpiritDeflect","Vanity",
-        "Platform","Swap","MaxBlink","dash","Summon","FinisherCameraRig",
-    }
-    local Ignored_VFX_Set = {}
-    for _, name in ipairs(Ignored_VFX) do Ignored_VFX_Set[name] = true end
+local Ignored_VFX = {
+    "BallEmit","Upgrade","Arch2","MaxHook","Wave","Totem","TotemRange",
+    "InfinityFX","maxTransmission","transmissionpart","Tornado","Barrier",
+    "GUARDIAN_DRAGON","DRAGON_POSITIONER","SpiritDeflect","Vanity",
+    "Platform","Swap","MaxBlink",
+}
+local Ignored_VFX_Set = {}
+for _, name in ipairs(Ignored_VFX) do Ignored_VFX_Set[name] = true end
 
-    local noRenderClasses = {
-        ParticleEmitter = true, Beam = true, Trail = true, Smoke = true, Fire = true, Sparkles = true,
-        PointLight = true, SpotLight = true, SurfaceLight = true,
-        Decal = true, Texture = true, SurfaceGui = true, BillboardGui = true,
-    }
-    local noRenderPartRoots = {
-        "Workspace.Spawn.Limited",
-        "Workspace.Spawn.ItemDuelsNPC",
-        "Workspace.Spawn.AFK",
-        "Workspace.Spawn.GroupCrate",
-        "Workspace.Spawn.Portal",
-        "Workspace.Spawn.ExplosionCratesSign",
-        "Workspace.Spawn.SwordCratesSign",
-        "Workspace.Spawn.MenuRings",
-        "Workspace.Spawn.Spinnyy",
-        "Workspace.Leaderboards",
-        "Workspace.Rhythm.Runtime.Map.Decoration",
-        "Workspace.Rhythm.Runtime.Map.Visuals",
-        "Workspace.Rhythm.Track",
-    }
-    local noRenderRootSet = {}
-    local noRenderRootsAt = 0
-    local noRenderCache = _G._417_noRenderCache
-    if not noRenderCache then
-        noRenderCache = setmetatable({}, { __mode = "k" })
-        _G._417_noRenderCache = noRenderCache
-    end
-    local noRenderSweepConn = nil
-    local noRenderTagConn = nil
-    local noRenderActive = false
-
-    local function rebuildNoRenderRoots()
-        noRenderRootsAt = os.clock()
-        table.clear(noRenderRootSet)
-        for _, path in ipairs(noRenderPartRoots) do
-            local node = workspace
-            for name in string.gmatch(path, "[^%.]+") do
-                if name ~= "Workspace" or node ~= workspace then
-                    node = node and node:FindFirstChild(name)
-                    if not node then break end
-                end
-            end
-            if node then
-                noRenderRootSet[node] = true
-            end
-        end
-    end
-
-    local function noRenderRestore()
-        for inst, props in pairs(noRenderCache) do
-            pcall(function()
-                for prop, value in pairs(props) do
-                    inst[prop] = value
-                end
-            end)
-        end
-        table.clear(noRenderCache)
-    end
-
-    local function noRenderProtected(inst)
-        local node = inst
-        while node and node ~= workspace do
-            local name = node.Name
-            if Ignored_VFX_Set[name] then return true end
-            if name:find("PortalFor_", 1, true) or name:find("WaypointFor_", 1, true) then return true end
-            if node:IsA("Model") and Players:GetPlayerFromCharacter(node) then return true end
-            node = node.Parent
-        end
-        if inst:IsDescendantOf(BallsFolder) then return true end
-        if cachedTrainingBalls and inst:IsDescendantOf(cachedTrainingBalls) then return true end
-        return false
-    end
-
-    local function noRenderSave(inst, prop, value)
-        local props = noRenderCache[inst]
-        if not props then
-            props = {}
-            noRenderCache[inst] = props
-        end
-        if props[prop] == nil then
-            props[prop] = inst[prop]
-        end
-        pcall(function() inst[prop] = value end)
-    end
-
-    local function noRenderSuppressVfx(inst)
-        local className = inst.ClassName
-        if not noRenderClasses[className] then return end
-        if className == "ParticleEmitter" or className == "Beam" or className == "Trail"
-            or className == "Smoke" or className == "Fire" or className == "Sparkles" then
-            noRenderSave(inst, "Enabled", false)
-            if className == "ParticleEmitter" or className == "Beam" or className == "Trail" then
-                noRenderSave(inst, "Transparency", NumberSequence.new(1))
-            end
-            if className == "ParticleEmitter" then pcall(function() inst:Clear() end) end
-        elseif className == "PointLight" or className == "SpotLight" or className == "SurfaceLight" then
-            noRenderSave(inst, "Enabled", false)
-        elseif className == "Decal" or className == "Texture" then
-            noRenderSave(inst, "Transparency", 1)
-        elseif className == "SurfaceGui" or className == "BillboardGui" then
-            noRenderSave(inst, "Enabled", false)
-        end
-    end
-
-    local function noRenderHidePart(inst)
-        local node = inst
-        while node and node ~= workspace do
-            if noRenderRootSet[node] then
-                noRenderSave(inst, "LocalTransparencyModifier", 1)
-                return
-            end
-            if node:HasTag("ParryFX") then
-                noRenderSave(inst, "LocalTransparencyModifier", 1)
-                return
-            end
-            node = node.Parent
-        end
-        if RuntimeFolder and inst:IsDescendantOf(RuntimeFolder) and not noRenderProtected(inst) then
-            noRenderSave(inst, "LocalTransparencyModifier", 1)
-        end
-    end
-
-    local function noRenderIsParryFx(inst)
-        local node = inst
-        while node and node ~= workspace do
-            if node:HasTag("ParryFX") then return true end
-            node = node.Parent
-        end
-        return false
-    end
-
-    local function noRenderHideTaggedFx(root)
-        if not noRenderActive then return end
-        if root:IsA("BasePart") then
-            noRenderSave(root, "LocalTransparencyModifier", 1)
-        end
-        for _, descendant in ipairs(root:GetDescendants()) do
-            if descendant:IsA("BasePart") then
-                noRenderSave(descendant, "LocalTransparencyModifier", 1)
-            else
-                noRenderSuppressVfx(descendant)
-            end
-        end
-    end
-
-    local function noRenderApply(inst)
-        if not noRenderActive then return end
-        if inst:IsA("BasePart") then
-            noRenderHidePart(inst)
-            return
-        end
-        if not noRenderClasses[inst.ClassName] then return end
-        if not noRenderIsParryFx(inst) and noRenderProtected(inst) then return end
-        noRenderSuppressVfx(inst)
-    end
-
-    local function noRenderEnsureClientFX()
-        pcall(function()
-            local fx = LocalPlayer:FindFirstChild("PlayerScripts")
-                and LocalPlayer.PlayerScripts:FindFirstChild("EffectScripts")
-                and LocalPlayer.PlayerScripts.EffectScripts:FindFirstChild("ClientFX")
-            if fx and fx.Disabled then fx.Disabled = false end
-        end)
-    end
-
-    StartNoRender = function()
-        if noRenderActive then return end
-        noRenderActive = true
-        rebuildNoRenderRoots()
-        -- ClientFX stays enabled on purpose: it owns the game's parry sound
-        -- handlers. Visual FX are suppressed by the sweep below instead.
-        noRenderEnsureClientFX()
-        for _, inst in ipairs(workspace:GetDescendants()) do
-            noRenderApply(inst)
-        end
-        noRenderSweepConn = VMaxTrack(workspace.DescendantAdded:Connect(function(inst)
-            if not noRenderActive then return end
-            if inst.Parent == workspace or os.clock() - noRenderRootsAt > 1 then
-                rebuildNoRenderRoots()
-            end
-            noRenderApply(inst)
+local noRenderConn = nil
+StartNoRender = function()
+    if noRenderConn then return end
+    pcall(function()
+        local fx = LocalPlayer:FindFirstChild("PlayerScripts")
+            and LocalPlayer.PlayerScripts:FindFirstChild("EffectScripts")
+            and LocalPlayer.PlayerScripts.EffectScripts:FindFirstChild("ClientFX")
+        if fx then fx.Disabled = true end
+    end)
+    if RuntimeFolder then
+        noRenderConn = VMaxTrack(RuntimeFolder.ChildAdded:Connect(function(child)
+            if not config.optim.noRender then return end
+            local cname = child.Name
+            if cname:find("PortalFor_", 1, true) or cname:find("WaypointFor_", 1, true) then return end
+            if Ignored_VFX_Set[cname] then return end
+            pcall(function() Debris:AddItem(child, 0) end)
         end))
-
-        local collectionService = game:GetService("CollectionService")
-        for _, tagged in ipairs(collectionService:GetTagged("ParryFX")) do
-            noRenderHideTaggedFx(tagged)
-        end
-        noRenderTagConn = VMaxTrack(collectionService:GetInstanceAddedSignal("ParryFX"):Connect(noRenderHideTaggedFx))
     end
+end
 
-    StopNoRender = function()
-        if not noRenderActive then return end
-        noRenderActive = false
-        if noRenderSweepConn then noRenderSweepConn:Disconnect() noRenderSweepConn = nil end
-        if noRenderTagConn then noRenderTagConn:Disconnect() noRenderTagConn = nil end
-        noRenderRestore()
-        noRenderEnsureClientFX()
-    end
-
-    -- Older builds disabled ClientFX for no-render; make sure the game's
-    -- sound handlers are live again even before no-render is toggled.
-    noRenderEnsureClientFX()
-
-    RegisterCleanup(function()
-        if noRenderActive then pcall(StopNoRender) end
+StopNoRender = function()
+    if noRenderConn then noRenderConn:Disconnect() noRenderConn = nil end
+    pcall(function()
+        local fx = LocalPlayer:FindFirstChild("PlayerScripts")
+            and LocalPlayer.PlayerScripts:FindFirstChild("EffectScripts")
+            and LocalPlayer.PlayerScripts.EffectScripts:FindFirstChild("ClientFX")
+        if fx then fx.Disabled = false end
     end)
 end
 
-local savedLightingState = _G._417_lightingState
-local disabledEffectsCache = _G._417_disabledEffectsCache
-if type(savedLightingState) ~= "table" then savedLightingState = nil end
-if type(disabledEffectsCache) ~= "table" then disabledEffectsCache = {} end
-_G._417_lightingState = savedLightingState
-_G._417_disabledEffectsCache = disabledEffectsCache
-local fpsBoostActive = false
+local savedLightingState = nil
+local disabledEffectsCache = {}
 
 local function CaptureLightingOnce()
     if savedLightingState then return end
@@ -4040,15 +2876,12 @@ local function CaptureLightingOnce()
                 disabledEffectsCache[child] = child.Enabled
             end
         end
-        _G._417_lightingState = savedLightingState
-        _G._417_disabledEffectsCache = disabledEffectsCache
     end)
 end
 
 ApplyFPSBoost = function(enabled)
     config.optim.fpsBoost = enabled
     if enabled then
-        fpsBoostActive = true
         CaptureLightingOnce()
         pcall(function()
             Lighting.GlobalShadows = false
@@ -4072,7 +2905,6 @@ ApplyFPSBoost = function(enabled)
             end
         end)
     else
-        fpsBoostActive = false
         if savedLightingState then
             pcall(function()
                 Lighting.GlobalShadows = savedLightingState.GlobalShadows
@@ -4104,12 +2936,6 @@ ApplyFPSBoost = function(enabled)
         end)
     end
 end
-RegisterCleanup(function()
-    if not fpsBoostActive then return end
-    pcall(ApplyFPSBoost, false)
-    _G._417_lightingState = savedLightingState
-    _G._417_disabledEffectsCache = disabledEffectsCache
-end)
 
 local lagSpikeCooldown = 0
 AntiLagTick = function(dt)
@@ -4122,25 +2948,9 @@ AntiLagTick = function(dt)
         pcall(function()
             if RuntimeFolder then
                 local children = RuntimeFolder:GetChildren()
-                local overflow = #children - 16
-                if overflow > 0 then
-                    local limit = math.min(12, overflow)
-                    local removed = 0
-                    for i = 1, #children do
-                        if removed >= limit then break end
-                        local child = children[i]
-                        local keep = false
-                        pcall(function() keep = child:HasTag("ParryFX") end)
-                        if not keep then
-                            local hasSound = false
-                            pcall(function()
-                                hasSound = child:FindFirstChildWhichIsA("Sound", true) ~= nil
-                            end)
-                            if not hasSound then
-                                Debris:AddItem(child, 0)
-                                removed += 1
-                            end
-                        end
+                if #children > 24 then
+                    for i = 1, math.min(12, #children - 16) do
+                        Debris:AddItem(children[i], 0)
                     end
                 end
             end
@@ -4152,7 +2962,6 @@ end
 
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "VMax_spam_btn"
-ScreenGui:SetAttribute("VMaxGen", _configGen)
 ScreenGui.ResetOnSpawn = false
 ScreenGui.IgnoreGuiInset = true
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Global
@@ -4164,94 +2973,70 @@ if not ScreenGui.Parent then ScreenGui.Parent = LocalPlayer:WaitForChild("Player
 local _isTouchMobile = VMaxIsTouch
 local FIXED_MAIN_POS = _isTouchMobile and UDim2.new(0.5, -71, 0.22, 0) or UDim2.new(0.5, -160, 0.15, 0)
 local draggableState = setmetatable({}, { __mode = "k" })
-local dragLoopConn = nil
-
-local function dragStep(dt)
-    local step = math.min(math.clamp(dt, 0, 0.05) * 28, 1)
-    local hadTarget = false
-    for frame, state in pairs(draggableState) do
-        local target = state.target
-        if target then
-            hadTarget = true
-            local c = frame.Position
-            local nx = c.X.Offset + (target.X.Offset - c.X.Offset) * step
-            local ny = c.Y.Offset + (target.Y.Offset - c.Y.Offset) * step
-            local settledX = math.abs(nx - target.X.Offset) < 0.5
-            local settledY = math.abs(ny - target.Y.Offset) < 0.5
-            if settledX then nx = target.X.Offset end
-            if settledY then ny = target.Y.Offset end
-            frame.Position = UDim2.new(target.X.Scale, nx, target.Y.Scale, ny)
-            if state.onDrag then state.onDrag(frame.Position) end
-            if settledX and settledY then state.target = nil end
-        end
-    end
-    if not hadTarget and dragLoopConn then
-        dragLoopConn:Disconnect()
-        dragLoopConn = nil
-    end
-end
-
-local function startDragLoop()
-    if dragLoopConn then return end
-    dragLoopConn = VMaxTrack(RunService.RenderStepped:Connect(dragStep))
-end
 
 MakeDraggable = function(frame, onDrag, dragSource, onTap)
     local source = dragSource or frame
     local state = { dragging = false, moved = false, target = nil, dragInput = nil, dragStart = nil, startPos = nil, onDrag = onDrag, onTap = onTap }
     draggableState[frame] = state
     VMaxTrack(source.InputBegan:Connect(function(input)
-        local inputType = input.UserInputType
-        if inputType == Enum.UserInputType.MouseButton1 or inputType == Enum.UserInputType.Touch then
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
             state.dragging = true
             state.moved = false
             state.dragInput = input
             state.dragStart = input.Position
             state.startPos = frame.Position
             state.target = state.startPos
+            VMaxTrack(input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End and state.dragging then
+                    state.dragging = false
+                    if not state.moved and state.onTap then
+                        state.onTap()
+                    end
+                end
+            end))
+        end
+    end))
+    VMaxTrack(source.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+            state.dragInput = input
+        end
+    end))
+    VMaxTrack(UserInputService.InputChanged:Connect(function(input)
+        if state.dragging and (input == state.dragInput or input.UserInputType == Enum.UserInputType.MouseMovement) then
+            local d = input.Position - state.dragStart
+            if d.Magnitude > 7 then
+                state.moved = true
+            end
+            state.target = UDim2.new(
+                state.startPos.X.Scale, state.startPos.X.Offset + d.X,
+                state.startPos.Y.Scale, state.startPos.Y.Offset + d.Y
+            )
         end
     end))
 end
 
-VMaxTrack(UserInputService.InputChanged:Connect(function(input)
-    local inputType = input.UserInputType
-    if inputType ~= Enum.UserInputType.MouseMovement and inputType ~= Enum.UserInputType.Touch then return end
-    local position = input.Position
-    local updated = false
-    for _, state in pairs(draggableState) do
-        if state.dragging and (input == state.dragInput or inputType == Enum.UserInputType.MouseMovement) then
-            local d = position - state.dragStart
-            if d.Magnitude > 7 then
-                state.moved = true
-            end
-            local startPos = state.startPos
-            state.target = UDim2.new(
-                startPos.X.Scale, startPos.X.Offset + d.X,
-                startPos.Y.Scale, startPos.Y.Offset + d.Y
-            )
-            updated = true
-        end
-    end
-    if updated then startDragLoop() end
-end))
-
-VMaxTrack(UserInputService.InputEnded:Connect(function(input)
-    local inputType = input.UserInputType
-    if inputType ~= Enum.UserInputType.MouseButton1 and inputType ~= Enum.UserInputType.Touch then return end
-    for _, state in pairs(draggableState) do
-        if state.dragging and input == state.dragInput then
-            state.dragging = false
-            state.dragInput = nil
-            if not state.moved and state.onTap then
-                state.onTap()
-            end
-        end
+VMaxTrack(RunService.RenderStepped:Connect(function(dt)
+    if next(draggableState) == nil then return end
+    local step = math.clamp(dt, 0, 0.05) * 28
+    for frame, state in pairs(draggableState) do
+        if not state.target then continue end
+        local c = frame.Position
+        local a = math.clamp(step, 0, 1)
+        local nx = c.X.Offset + (state.target.X.Offset - c.X.Offset) * a
+        local ny = c.Y.Offset + (state.target.Y.Offset - c.Y.Offset) * a
+        local settledX = math.abs(nx - state.target.X.Offset) < 0.5
+        local settledY = math.abs(ny - state.target.Y.Offset) < 0.5
+        if settledX then nx = state.target.X.Offset end
+        if settledY then ny = state.target.Y.Offset end
+        frame.Position = UDim2.new(state.target.X.Scale, nx, state.target.Y.Scale, ny)
+        if state.onDrag then state.onDrag(frame.Position) end
+        if settledX and settledY then state.target = nil end
     end
 end))
 
 MainFrame = Instance.new("Frame")
 MainFrame.Size = UDim2.new(0, 142, 0, 64)
-MainFrame.Position = CfgPos.decUDim2(config.hud_spam_pos, FIXED_MAIN_POS)
+MainFrame.Position = FIXED_MAIN_POS
 MainFrame.BackgroundColor3 = VANTA_BG
 MainFrame.BackgroundTransparency = 0.04
 MainFrame.BorderSizePixel = 0
@@ -4298,6 +3083,12 @@ end
 StatusBtn, StatusLabel = CreateStyledButton(MainFrame, "SPAM")
 spamActive = false
 SpamAcc = 0
+local SPAM_RING_CAP = 2048
+realSpamTimestamps = table.create(SPAM_RING_CAP, 0)
+cpsHead = 1
+cpsTail = 0
+cpsCount = 0
+liveMeasuredCPS = 0
 
 ToggleSpam = function()
     spamActive = not spamActive
@@ -4305,8 +3096,44 @@ ToggleSpam = function()
     SetButtonActive(spamActive, StatusBtn, StatusLabel)
     StatusLabel.Text = spamActive and "SPAMMING" or "SPAM"
     SpamAcc = 0
+    cpsHead = 1
+    cpsTail = 0
+    cpsCount = 0
+    liveMeasuredCPS = 0
     SaveConfig(false)
 end
+
+local HudGui = Instance.new("ScreenGui")
+HudGui.Name = "VMax_hud_stats"
+HudGui.ResetOnSpawn = false
+HudGui.IgnoreGuiInset = true
+HudGui.ZIndexBehavior = Enum.ZIndexBehavior.Global
+
+local coreGuiHud = game:FindFirstChild("CoreGui")
+if coreGuiHud then pcall(function() HudGui.Parent = coreGuiHud end) end
+if not HudGui.Parent then HudGui.Parent = LocalPlayer:WaitForChild("PlayerGui") end
+
+StatsFrame = Instance.new("Frame")
+StatsFrame.Size = UDim2.new(0, 220, 0, 28)
+StatsFrame.Position = _isTouchMobile and UDim2.new(0.5, -110, 0, 44) or UDim2.new(0.5, -110, 0.015, 0)
+StatsFrame.BackgroundColor3 = VANTA_BG
+StatsFrame.BackgroundTransparency = 0.06
+StatsFrame.BorderSizePixel = 0
+StatsFrame.Parent = HudGui
+StatsFrame.Visible = config.show_ping_cps ~= false
+Instance.new("UICorner", StatsFrame).CornerRadius = UDim.new(0, 0)
+ApplyVantaShimmer(StatsFrame, 45)
+MakeDraggable(StatsFrame, nil)
+
+StatsLabel = Instance.new("TextLabel")
+StatsLabel.Size = UDim2.new(1, -12, 1, 0)
+StatsLabel.Position = UDim2.new(0, 6, 0, 0)
+StatsLabel.BackgroundTransparency = 1
+StatsLabel.Text = "Ping: 0ms  |  CPS: 0"
+StatsLabel.TextColor3 = PURE_WHITE
+StatsLabel.Font = Enum.Font.ArialBold
+StatsLabel.TextSize = 13
+StatsLabel.Parent = StatsFrame
 
 ballStats = { current = 0, peak = 0 }
 
@@ -4330,7 +3157,6 @@ end
 
 local SpeedGui = Instance.new("ScreenGui")
 SpeedGui.Name = "VMax_ball_speed"
-SpeedGui:SetAttribute("VMaxGen", _configGen)
 SpeedGui.ResetOnSpawn = false
 SpeedGui.IgnoreGuiInset = true
 SpeedGui.ZIndexBehavior = Enum.ZIndexBehavior.Global
@@ -4339,10 +3165,10 @@ local coreGuiSpeed = game:FindFirstChild("CoreGui")
 if coreGuiSpeed then pcall(function() SpeedGui.Parent = coreGuiSpeed end) end
 if not SpeedGui.Parent then SpeedGui.Parent = LocalPlayer:WaitForChild("PlayerGui") end
 
-local FIXED_SPEED_POS = _isTouchMobile and UDim2.new(0.5, -125, 0, 44) or UDim2.new(0.5, -125, 0.015, 0)
+local FIXED_SPEED_POS = _isTouchMobile and UDim2.new(0.5, -100, 0, 76) or UDim2.new(0.5, -100, 0.055, 0)
 SpeedFrame = Instance.new("Frame")
-SpeedFrame.Size = UDim2.new(0, 250, 0, 44)
-SpeedFrame.Position = CfgPos.decUDim2(config.hud_speed_pos, FIXED_SPEED_POS)
+SpeedFrame.Size = UDim2.new(0, 200, 0, 24)
+SpeedFrame.Position = FIXED_SPEED_POS
 SpeedFrame.BackgroundColor3 = VANTA_BG
 SpeedFrame.BackgroundTransparency = 0.25
 SpeedFrame.BorderSizePixel = 0
@@ -4351,190 +3177,19 @@ SpeedFrame.Visible = config.show_ball_speed or false
 Instance.new("UICorner", SpeedFrame).CornerRadius = UDim.new(0, 0)
 
 SpeedLabel = Instance.new("TextLabel")
-SpeedLabel.Size = UDim2.new(1, -12, 0, 16)
-SpeedLabel.Position = UDim2.new(0, 6, 0, 2)
+SpeedLabel.Size = UDim2.new(1, 0, 1, 0)
 SpeedLabel.BackgroundTransparency = 1
-SpeedLabel.Text = "BALL SPEED"
-SpeedLabel.TextColor3 = RED_GLOW
-SpeedLabel.TextStrokeTransparency = 0.45
+SpeedLabel.Text = "0 (0)"
+SpeedLabel.TextColor3 = PURE_WHITE
+SpeedLabel.TextStrokeTransparency = 0.2
 SpeedLabel.TextStrokeColor3 = RED_SOFT
 SpeedLabel.Font = Enum.Font.ArialBold
-SpeedLabel.TextSize = 12
-SpeedLabel.TextXAlignment = Enum.TextXAlignment.Left
+SpeedLabel.TextSize = 17
 SpeedLabel.Parent = SpeedFrame
-
-local SpeedHeader = Instance.new("Frame")
-SpeedHeader.Size = UDim2.new(1, -12, 0, 12)
-SpeedHeader.Position = UDim2.new(0, 6, 0, 20)
-SpeedHeader.BackgroundTransparency = 1
-SpeedHeader.Parent = SpeedFrame
-
-local function speedHeaderLabel(text, x, width, align)
-    local label = Instance.new("TextLabel")
-    label.Size = UDim2.new(0, width, 1, 0)
-    label.Position = UDim2.new(0, x, 0, 0)
-    label.BackgroundTransparency = 1
-    label.Text = text
-    label.TextColor3 = MUTED_WHITE
-    label.Font = Enum.Font.Arial
-    label.TextSize = 10
-    label.TextXAlignment = align
-    label.Parent = SpeedHeader
-    return label
-end
-
-speedHeaderLabel("BALL", 0, 68, Enum.TextXAlignment.Left)
-speedHeaderLabel("SPEED", 68, 80, Enum.TextXAlignment.Right)
-speedHeaderLabel("HIGH", 148, 80, Enum.TextXAlignment.Right)
-
-local SpeedRows = Instance.new("Frame")
-SpeedRows.Size = UDim2.new(1, -12, 0, 0)
-SpeedRows.Position = UDim2.new(0, 6, 0, 34)
-SpeedRows.BackgroundTransparency = 1
-SpeedRows.Parent = SpeedFrame
-
-local SpeedLayout = Instance.new("UIListLayout")
-SpeedLayout.Padding = UDim.new(0, 1)
-SpeedLayout.SortOrder = Enum.SortOrder.LayoutOrder
-SpeedLayout.Parent = SpeedRows
-
-BallSpeedRows = {}
-BallSpeedPeaks = setmetatable({}, { __mode = "k" })
-
-local function createSpeedRow(ball)
-    local frame = Instance.new("Frame")
-    frame.Size = UDim2.new(1, 0, 0, 16)
-    frame.BackgroundColor3 = VANTA_CARD
-    frame.BackgroundTransparency = 0.55
-    frame.BorderSizePixel = 0
-    frame.Parent = SpeedRows
-
-    local name = Instance.new("TextLabel")
-    name.Size = UDim2.new(0, 68, 1, 0)
-    name.BackgroundTransparency = 1
-    name.Text = ball.Name
-    name.TextColor3 = PURE_WHITE
-    name.Font = Enum.Font.ArialBold
-    name.TextSize = 12
-    name.TextXAlignment = Enum.TextXAlignment.Left
-    name.Parent = frame
-
-    local cur = Instance.new("TextLabel")
-    cur.Size = UDim2.new(0, 80, 1, 0)
-    cur.Position = UDim2.new(0, 68, 0, 0)
-    cur.BackgroundTransparency = 1
-    cur.TextColor3 = PURE_WHITE
-    cur.Font = Enum.Font.ArialBold
-    cur.TextSize = 12
-    cur.TextXAlignment = Enum.TextXAlignment.Right
-    cur.Parent = frame
-
-    local high = Instance.new("TextLabel")
-    high.Size = UDim2.new(0, 80, 1, 0)
-    high.Position = UDim2.new(0, 148, 0, 0)
-    high.BackgroundTransparency = 1
-    high.TextColor3 = RED_GLOW
-    high.Font = Enum.Font.ArialBold
-    high.TextSize = 12
-    high.TextXAlignment = Enum.TextXAlignment.Right
-    high.Parent = frame
-
-    return { frame = frame, name = name, cur = cur, high = high }
-end
-
-local ballHudNext = 0
-local ballHudList = {}
-local ballHudSeen = setmetatable({}, { __mode = "k" })
-local ballHudTick = 0
-local ballHudRowCount = -1
-
-local function ballHudScan(folder, list, seen, tick)
-    if not folder or not folder.Parent then return end
-    local children = folder:GetChildren()
-    for i = 1, #children do
-        local ball = children[i]
-        if ball:GetAttribute("realBall") then
-            local speed = ball.AssemblyLinearVelocity.Magnitude
-            local zoom = ball:FindFirstChild("zoomies")
-            if zoom and zoom:IsA("LinearVelocity") then
-                local zoomSpeed = zoom.VectorVelocity.Magnitude
-                if zoomSpeed > speed then speed = zoomSpeed end
-            end
-            local peak = BallSpeedPeaks[ball] or 0
-            if speed > peak then
-                peak = speed
-                BallSpeedPeaks[ball] = peak
-            end
-            seen[ball] = tick
-            list[#list + 1] = { ball = ball, speed = speed, peak = peak }
-        end
-    end
-end
-
-function UpdateBallSpeedHUD()
-    if not SpeedFrame.Visible then return end
-    local now = os.clock()
-    if now < ballHudNext then return end
-    ballHudNext = now + 0.05
-    ballHudTick += 1
-    local tick = ballHudTick
-    local list = ballHudList
-    table.clear(list)
-    ballHudScan(BallsFolder, list, ballHudSeen, tick)
-    ballHudScan(cachedTrainingBalls, list, ballHudSeen, tick)
-    local count = #list
-    if count > 1 then
-        table.sort(list, function(a, b)
-            if a.speed == b.speed then return a.ball.Name < b.ball.Name end
-            return a.speed > b.speed
-        end)
-    end
-    for index = 1, count do
-        local entry = list[index]
-        local ball = entry.ball
-        local row = BallSpeedRows[ball]
-        if not row or not row.frame.Parent then
-            row = createSpeedRow(ball)
-            BallSpeedRows[ball] = row
-        end
-        if row.order ~= index then
-            row.order = index
-            row.frame.LayoutOrder = index
-        end
-        local ballName = ball.Name
-        if row.ballName ~= ballName then
-            row.ballName = ballName
-            row.name.Text = ballName
-        end
-        local curNum = math.floor(entry.speed + 0.5)
-        if row.curNum ~= curNum then
-            row.curNum = curNum
-            row.cur.Text = tostring(curNum)
-        end
-        local highNum = math.floor(entry.peak + 0.5)
-        if row.highNum ~= highNum then
-            row.highNum = highNum
-            row.high.Text = tostring(highNum)
-        end
-    end
-    for ball, row in pairs(BallSpeedRows) do
-        if ballHudSeen[ball] ~= tick then
-            row.frame:Destroy()
-            BallSpeedRows[ball] = nil
-            BallSpeedPeaks[ball] = nil
-        end
-    end
-    if count ~= ballHudRowCount then
-        ballHudRowCount = count
-        SpeedFrame.Size = UDim2.new(0, 250, 0, 40 + count * 17)
-    end
-end
-
-MakeDraggable(SpeedFrame, CfgPos.saver("hud_speed_pos"))
+MakeDraggable(SpeedFrame, nil)
 
 local PeptideGui = Instance.new("ScreenGui")
 PeptideGui.Name = "VMax_peptide_hud"
-PeptideGui:SetAttribute("VMaxGen", _configGen)
 PeptideGui.ResetOnSpawn = false
 PeptideGui.IgnoreGuiInset = true
 PeptideGui.ZIndexBehavior = Enum.ZIndexBehavior.Global
@@ -4543,18 +3198,18 @@ local coreGuiPeptide = game:FindFirstChild("CoreGui")
 if coreGuiPeptide then pcall(function() PeptideGui.Parent = coreGuiPeptide end) end
 if not PeptideGui.Parent then PeptideGui.Parent = LocalPlayer:WaitForChild("PlayerGui") end
 
-local FIXED_PEPTIDE_POS = _isTouchMobile and UDim2.new(0.5, -71, 0.22, 74) or UDim2.new(0.5, -312, 0.15, 0)
+local FIXED_PEPTIDE_POS = _isTouchMobile and UDim2.new(0.5, -70, 0, 106) or UDim2.new(0.5, -70, 0.095, 0)
 local PeptideFrame = Instance.new("Frame")
-PeptideFrame.Size = UDim2.new(0, 142, 0, 24)
-PeptideFrame.Position = CfgPos.decUDim2(config.hud_peptide_pos, FIXED_PEPTIDE_POS)
+PeptideFrame.Size = UDim2.new(0, 140, 0, 24)
+PeptideFrame.Position = FIXED_PEPTIDE_POS
 PeptideFrame.BackgroundColor3 = VANTA_BG
-PeptideFrame.BackgroundTransparency = 0.04
+PeptideFrame.BackgroundTransparency = 0.06
 PeptideFrame.BorderSizePixel = 0
 PeptideFrame.Parent = PeptideGui
 PeptideFrame.Visible = false
 Instance.new("UICorner", PeptideFrame).CornerRadius = UDim.new(0, 0)
-ApplyVantaShimmer(PeptideFrame, 50)
-MakeDraggable(PeptideFrame, CfgPos.saver("hud_peptide_pos"))
+ApplyVantaShimmer(PeptideFrame, 45)
+MakeDraggable(PeptideFrame, nil)
 
 local PeptideLabel = Instance.new("TextLabel")
 PeptideLabel.Size = UDim2.new(1, -12, 1, 0)
@@ -4566,84 +3221,23 @@ PeptideLabel.Font = Enum.Font.ArialBold
 PeptideLabel.TextSize = 13
 PeptideLabel.Parent = PeptideFrame
 
-local FIXED_LAGGER_POS = _isTouchMobile and UDim2.new(0.5, -71, 0.22, 102) or UDim2.new(0.5, -312, 0.15, 28)
-local LaggerFrame = Instance.new("Frame")
-LaggerFrame.Size = UDim2.new(0, 142, 0, 40)
-LaggerFrame.Position = CfgPos.decUDim2(config.hud_lagger_pos, FIXED_LAGGER_POS)
-LaggerFrame.BackgroundColor3 = VANTA_BG
-LaggerFrame.BackgroundTransparency = 0.04
-LaggerFrame.BorderSizePixel = 0
-LaggerFrame.Parent = PeptideGui
-LaggerFrame.Visible = false
-Instance.new("UICorner", LaggerFrame).CornerRadius = UDim.new(0, 0)
-ApplyVantaShimmer(LaggerFrame, 50)
-
-local LaggerBtn, LaggerLabel = CreateStyledButton(LaggerFrame, "LAG")
-MakeDraggable(LaggerFrame, CfgPos.saver("hud_lagger_pos"), LaggerBtn, function()
-    if _G._417_toggleLagger then _G._417_toggleLagger() end
-end)
-
-local FIXED_AP_POS = _isTouchMobile and UDim2.new(0.5, -71, 0.22, 146) or UDim2.new(0.5, -312, 0.15, 72)
-local APFrame = Instance.new("Frame")
-APFrame.Size = UDim2.new(0, 142, 0, 40)
-APFrame.Position = CfgPos.decUDim2(config.hud_ap_pos, FIXED_AP_POS)
-APFrame.BackgroundColor3 = VANTA_BG
-APFrame.BackgroundTransparency = 0.04
-APFrame.BorderSizePixel = 0
-APFrame.Parent = PeptideGui
-APFrame.Visible = config.show_ap == true
-Instance.new("UICorner", APFrame).CornerRadius = UDim.new(0, 0)
-ApplyVantaShimmer(APFrame, 50)
-
-local APBtn, APLabel = CreateStyledButton(APFrame, "AP")
-MakeDraggable(APFrame, CfgPos.saver("hud_ap_pos"), APBtn, function()
-    if _G._417_toggleAP then _G._417_toggleAP() end
-end)
-
-local function UpdateAPButton()
-    local active = config.auto_parry == true
-    APLabel.Text = active and "AP ON" or "AP"
-    SetButtonActive(active, APBtn, APLabel)
-end
-UpdateAPButton()
-
-_G._417_apFrame = APFrame
-_G._417_updateAPButton = UpdateAPButton
-_G._417_setAPVisible = function(value)
-    APFrame.Visible = value and true or false
-    config.show_ap = value and true or false
-    SaveConfig(false)
-end
-_G._417_toggleAP = function()
-    local target = not config.auto_parry
-    if _G._417_setAutoParry then
-        _G._417_setAutoParry(target, false)
-    else
-        config.auto_parry = target
-        UpdateAPButton()
-    end
-    SaveConfig(false)
-end
-
-function UpdatePeptideHUD(enabled, showOverride)
+function UpdatePeptideHUD(enabled)
     if enabled == nil then
         enabled = config.peptide_spam == true
     end
-    local show = showOverride
-    if show == nil then
-        show = config.show_lagger == true
-    end
-    PeptideFrame.Visible = enabled
-    if PeptideRunning then
-        PeptideLabel.Text = "PEPTIDE: ACTIVE"
-        PeptideLabel.TextColor3 = RED_GLOW
+    if enabled then
+        PeptideFrame.Visible = true
+        
+        if PeptideRunning then
+            PeptideLabel.Text = "PEPTIDE: ACTIVE"
+            PeptideLabel.TextColor3 = RED_GLOW
+        else
+            PeptideLabel.Text = "PEPTIDE: INACTIVE"
+            PeptideLabel.TextColor3 = PURE_WHITE
+        end
     else
-        PeptideLabel.Text = "PEPTIDE: INACTIVE"
-        PeptideLabel.TextColor3 = PURE_WHITE
+        PeptideFrame.Visible = false
     end
-    LaggerFrame.Visible = show
-    LaggerLabel.Text = PeptideRunning and "LAGGING" or "LAG"
-    SetButtonActive(PeptideRunning, LaggerBtn, LaggerLabel)
 end
 UpdatePeptideHUD()
 
@@ -4721,9 +3315,7 @@ function RestoreSwordPose()
 end
 
 function RestoreDefaultAnimations(delaySeconds)
-    local restoreGen = _G._417_gen
     task.delay(delaySeconds or 1, function()
-        if _G._417_gen ~= restoreGen then return end
         local char = LocalPlayer.Character
         if not char then return end
         StopPeptideTracks(char)
@@ -4732,18 +3324,16 @@ function RestoreDefaultAnimations(delaySeconds)
         if animate and animate:IsA("BaseScript") then
             pcall(function() animate.Disabled = true end)
             task.wait(0.12)
-            if _G._417_gen ~= restoreGen then return end
             pcall(function() animate.Disabled = false end)
         elseif humanoid then
             pcall(function() humanoid:ChangeState(Enum.HumanoidStateType.Landed) end)
         end
         task.wait(0.1)
-        if _G._417_gen ~= restoreGen then return end
         StopPeptideTracks(char)
         RestoreSwordPose()
         local deadline = os.clock() + 3.5
         while os.clock() < deadline do
-            if _G._417_gen ~= restoreGen or PeptideRunning then return end
+            if PeptideRunning then return end
             StopPeptideTracks(char)
             task.wait(0.15)
         end
@@ -4763,39 +3353,22 @@ TogglePeptideFromKeybind = function()
     UpdatePeptideHUD()
 end
 
-ToggleLaggerHUD = function()
-    local wasRunning = PeptideRunning
-    PeptideRunning = not PeptideRunning
-    if wasRunning then
-        RestoreDefaultAnimations(1)
-    elseif config.peptide_spam ~= true then
-        config.peptide_spam = true
-        SaveConfig(false)
-    end
-    UpdatePeptideHUD()
-end
-_G._417_toggleLagger = ToggleLaggerHUD
-_G._417_peptideFrame = PeptideFrame
-
 local lastBallId = nil
-do
-    local ballGen = _G._417_gen
-    task.spawn(function()
-        while _G._417_gen == ballGen do
-            local newId = nil
-            local function scan(c)
-                if not c or newId then return end
-                for _, v in ipairs(c:GetChildren()) do
-                    if v:GetAttribute("realBall") then newId = v:GetDebugId(); return end
-                end
+task.spawn(function()
+    while true do
+        local newId = nil
+        local function scan(c)
+            if not c or newId then return end
+            for _, v in ipairs(c:GetChildren()) do
+                if v:GetAttribute("realBall") then newId = v:GetDebugId(); return end
             end
-            scan(BallsFolder)
-            if not newId then scan(cachedTrainingBalls) end
-            if newId and newId ~= lastBallId then ballStats.peak = 0; lastBallId = newId end
-            task.wait(0.3)
         end
-    end)
-end
+        scan(BallsFolder)
+        if not newId then scan(cachedTrainingBalls) end
+        if newId and newId ~= lastBallId then ballStats.peak = 0; lastBallId = newId end
+        task.wait(0.3)
+    end
+end)
 
 Connections = {}
 BallHelper = {
@@ -5050,65 +3623,6 @@ local function select_target_by_mouse()
     return best
 end
 
-local function IsMouseTargetValid(character)
-    if not character or character == LocalPlayer.Character then return false end
-    if character:GetAttribute("Dead") then return false end
-    return true
-end
-
-local function GetMouseTarget()
-    local cam = workspace.CurrentCamera
-    if not cam then return nil end
-    local mouseX, mouseY
-    if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
-        local vp = cam.ViewportSize
-        mouseX, mouseY = vp.X * 0.5, vp.Y * 0.5
-    else
-        local mp = UserInputService:GetMouseLocation()
-        mouseX, mouseY = mp.X, mp.Y
-    end
-    local best, bestDist = nil, math.huge
-    for _, c in ipairs(AliveFolder:GetChildren()) do
-        if c.PrimaryPart and IsMouseTargetValid(c) then
-            local pt, onScreen = cam:WorldToViewportPoint(c.PrimaryPart.Position)
-            if onScreen then
-                local dist = (Vector2.new(pt.X, pt.Y) - Vector2.new(mouseX, mouseY)).Magnitude
-                if dist < bestDist then bestDist = dist; best = c end
-            end
-        end
-    end
-    return best, mouseX, mouseY
-end
-
-local function LeadTargetPosition(origin, character)
-    local part = character and (character.PrimaryPart or character:FindFirstChild("HumanoidRootPart"))
-    if not part then return nil end
-    local pos = part.Position
-    local vel = part.AssemblyLinearVelocity
-    if vel and vel.Magnitude > 1 then
-        local lead = math.clamp((pos - origin).Magnitude / 220, 0, 0.35)
-        pos += Vector3.new(vel.X, 0, vel.Z) * lead
-    end
-    return pos
-end
-
-local function GetDotCFrame(base)
-    local char = LocalPlayer.Character
-    local cp = char and (char.PrimaryPart or char:FindFirstChild("HumanoidRootPart"))
-    if not cp then return base end
-    local nearest, bestD = nil, math.huge
-    for _, e in ipairs(AliveFolder:GetChildren()) do
-        if e ~= char and e:FindFirstChild("HumanoidRootPart") then
-            local d = (cp.Position - e.HumanoidRootPart.Position).Magnitude
-            if d < bestD then bestD = d; nearest = e end
-        end
-    end
-    if nearest then
-        return CFrame.lookAt(base.Position, nearest.HumanoidRootPart.Position + Vector3.new(0, 1.75, 0))
-    end
-    return base
-end
-
 local function ApplyCurveToCFrame(base, isClashSpam)
     if isClashSpam then
         return base
@@ -5116,7 +3630,20 @@ local function ApplyCurveToCFrame(base, isClashSpam)
     local curveType = config.curve_method or "camera"
     if curveType == "camera" then return base end
     if curveType == "dot" then
-        return GetDotCFrame(base)
+        local char = LocalPlayer.Character
+        local cp = char and (char.PrimaryPart or char:FindFirstChild("HumanoidRootPart"))
+        if not cp then return base end
+        local nearest, bestD = nil, math.huge
+        for _, e in ipairs(AliveFolder:GetChildren()) do
+            if e ~= char and e:FindFirstChild("HumanoidRootPart") then
+                local d = (cp.Position - e.HumanoidRootPart.Position).Magnitude
+                if d < bestD then bestD = d; nearest = e end
+            end
+        end
+        if nearest then
+            return CFrame.lookAt(base.Position, nearest.HumanoidRootPart.Position + Vector3.new(0, 1.75, 0))
+        end
+        return base
     end
     local r = CFrame.new()
     if curveType == "backwards" then r = CFrame.Angles(0, math.rad(180), 0)
@@ -5132,7 +3659,6 @@ Snapshot = {
     aim = {0, 0},
     curveCFrame = CFrame.new(),
     neutralCFrame = CFrame.new(),
-    dotCFrame = CFrame.new(),
     ping = 0,
 }
 local SNAP_INTERVAL = 1/30
@@ -5152,22 +3678,10 @@ local function RefreshSnapshot(now)
     if not cam then return end
     select_target_by_mouse()
     local baseCf = cam.CFrame
-    local vp = cam.ViewportSize
-    if config.aim_targeting == "mouse" then
-        local target, mouseX, mouseY = GetMouseTarget()
-        local targetPos = target and LeadTargetPosition(cam.CFrame.Position, target)
-        if targetPos then
-            baseCf = CFrame.lookAt(cam.CFrame.Position, targetPos)
-            Snapshot.aim = { mouseX, mouseY }
-        else
-            Snapshot.aim = { vp.X * 0.5, vp.Y * 0.5 }
-        end
-    else
-        Snapshot.aim = { vp.X * 0.5, vp.Y * 0.5 }
-    end
     Snapshot.neutralCFrame = baseCf
     Snapshot.curveCFrame = ApplyCurveToCFrame(baseCf, false)
-    Snapshot.dotCFrame = GetDotCFrame(baseCf)
+    local vp = cam.ViewportSize
+    Snapshot.aim = { vp.X * 0.5, vp.Y * 0.5 }
     table.clear(Snapshot.screenPositions)
     for _, c in ipairs(AliveFolder:GetChildren()) do
         if c.PrimaryPart then
@@ -5176,12 +3690,12 @@ local function RefreshSnapshot(now)
         end
     end
 end
-_G._417_refreshSnapshotNow = function()
-    Snapshot.cachedAt = 0
-    RefreshSnapshot(os.clock())
-end
 VMaxTrack(RunService.PreSimulation:Connect(function() RefreshSnapshot(os.clock()) end))
 
+clashJitterTimer = 0
+nextClashJitterInterval = math.random() * (2.5 - 1.5) + 1.5
+origRightShoulderC0 = nil
+jitterActiveOffset = CFrame.new()
 local cachedInClash = false
 local lastClashCheck = 0
 
@@ -5219,70 +3733,58 @@ IsInClash = function()
     return false
 end
 
+local lastAnimTime = 0
+local ANIM_INTERVAL = 0.03
+
 function BallHelper.parry(forceNeutralNoCurve)
-    if _G._417_parryWindow then _G._417_parryWindow() end
     if isInLobby() then
         if not hasBallAnywhere() then return end
     end
-    local useNeutral = forceNeutralNoCurve or (spamActive and IsInClash())
-    local dirCFrame
-    if useNeutral then
-        dirCFrame = (config.clash_dot and IsInClash()) and Snapshot.dotCFrame or Snapshot.neutralCFrame
-    else
-        dirCFrame = Snapshot.curveCFrame
+    if config.animfix then
+        local now = os.clock()
+        if now - lastAnimTime >= ANIM_INTERVAL then
+            lastAnimTime = now
+            SpamParry_Animation()
+        end
     end
+    local useNeutral = forceNeutralNoCurve or (spamActive and IsInClash())
+    local dirCFrame = useNeutral and Snapshot.neutralCFrame or Snapshot.curveCFrame
     if not dirCFrame then return end
     pcall(sendParry, dirCFrame, Snapshot.screenPositions, Snapshot.aim)
 end
 
 end
+-- ==== parry engine (scoped: keeps the main chunk under Luau's 200-local limit) ====
 local spamCPS, resetPI, parryActive, parried_balls, SetAutoParry, ToggleAutoParryFromKeybind, VMaxFireAbility
 do
 spamCPS = math.clamp((tonumber(config.spam_cps) or 480), 120, 2000)
-local SPAM_MAX_DT = 0.035
-local SPAM_MAX_PER_FRAME = 10
-local SPAM_MAX_BURST = 4
+local SPAM_MAX_DT = 0.05
+local SPAM_MAX_PER_FRAME = 20
+local SPAM_MAX_BURST = 8
 
 local PI = {
     targetRate = spamCPS,
     measuredRate = 0,
     integral = 0,
-    integralMin = -4000,
-    integralMax = 4000,
-    kp = 0.28,
-    ki = 0.04,
-    window = 0.08,
+    integralMin = -8000,
+    integralMax = 8000,
+    kp = 0.35,
+    ki = 0.06,
+    window = 0.05,
     windowTime = 0,
     windowFires = 0,
     effectiveRate = spamCPS,
 }
 
 resetPI = function()
-    if config.spam_ver == "bursts" then
-        SPAM_MAX_DT = 0.05
-        SPAM_MAX_PER_FRAME = math.clamp(math.ceil(spamCPS / 24), 8, 32)
-        SPAM_MAX_BURST = math.clamp(math.ceil(spamCPS / 40), 4, 12)
-        PI.integralMin = -8000
-        PI.integralMax = 8000
-        PI.kp = 0.35
-        PI.ki = 0.06
-        PI.window = 0.05
-    else
-        SPAM_MAX_DT = 0.035
-        SPAM_MAX_PER_FRAME = math.clamp(math.ceil(spamCPS / 28), 4, 16)
-        SPAM_MAX_BURST = math.clamp(math.ceil(spamCPS / 45), 2, 6)
-        PI.integralMin = -4000
-        PI.integralMax = 4000
-        PI.kp = 0.28
-        PI.ki = 0.04
-        PI.window = 0.08
-    end
     PI.targetRate = spamCPS
     PI.effectiveRate = spamCPS
     PI.integral = 0
     PI.measuredRate = 0
     PI.windowTime = 0
     PI.windowFires = 0
+    SPAM_MAX_PER_FRAME = math.clamp(math.ceil(spamCPS / 24), 8, 32)
+    SPAM_MAX_BURST = math.clamp(math.ceil(spamCPS / 40), 4, 12)
     SpamAcc = 0
 end
 
@@ -5290,23 +3792,68 @@ local function SendParry()
     return pcall(BallHelper.parry, true)
 end
 
+local function ApplyClashSwordJitter(dt)
+    local char = LocalPlayer.Character
+    if not char then return end
+    local torso = char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso")
+    local rightShoulder = torso and (torso:FindFirstChild("Right Shoulder") or torso:FindFirstChild("RightShoulder"))
+
+    local inClashSpam = spamActive and config.clash_sword_jitter and IsInClash()
+    if not inClashSpam then
+        if rightShoulder and origRightShoulderC0 then
+            rightShoulder.C0 = rightShoulder.C0:Lerp(origRightShoulderC0, math.clamp(dt * 14, 0, 1))
+        end
+        return
+    end
+
+    if rightShoulder and not origRightShoulderC0 then
+        origRightShoulderC0 = rightShoulder.C0
+    end
+
+    clashJitterTimer += dt
+    if clashJitterTimer >= nextClashJitterInterval then
+        clashJitterTimer = 0
+        nextClashJitterInterval = math.random() * (2.5 - 1.5) + 1.5
+
+        local yaw = math.rad(math.random(-14, 14))
+        local pitch = math.rad(math.random(-12, 12))
+        local roll = math.rad(math.random(-10, 10))
+        local microPos = Vector3.new(
+            (math.random() - 0.5) * 0.14,
+            (math.random() - 0.5) * 0.14,
+            (math.random() - 0.5) * 0.12
+        )
+        jitterActiveOffset = CFrame.new(microPos) * CFrame.Angles(pitch, yaw, roll)
+    end
+
+    if rightShoulder and origRightShoulderC0 then
+        local desired = origRightShoulderC0 * jitterActiveOffset
+        rightShoulder.C0 = rightShoulder.C0:Lerp(desired, math.clamp(dt * 18, 0, 1))
+    end
+end
+
+VMaxTrack(LocalPlayer.CharacterAdded:Connect(function()
+    origRightShoulderC0 = nil
+    jitterActiveOffset = CFrame.new()
+end))
+
 local hudUpdateAcc = 0
 
 VMaxTrack(RunService.Heartbeat:Connect(function(dt)
     StepVisualAnimations(dt)
 
+    local now = os.clock()
     local safeDt = math.clamp(dt, 0, SPAM_MAX_DT)
     local antiLagScale = AntiLagTick(dt)
 
-    if spamActive then
-        TriggerSpamAnimation()
-    end
+    ApplyClashSwordJitter(safeDt)
 
     if not spamActive then
         SpamAcc = 0
         PI.integral = 0
         PI.windowTime = 0
         PI.windowFires = 0
+        liveMeasuredCPS = 0
     else
         if is_player_alive_and_in_alive() and LocalPlayer.Character and LocalPlayer.Character.PrimaryPart then
             local activeTargetRate = PI.targetRate * antiLagScale
@@ -5317,11 +3864,7 @@ VMaxTrack(RunService.Heartbeat:Connect(function(dt)
                 local err = activeTargetRate - PI.measuredRate
                 PI.integral = math.clamp(PI.integral + err * PI.windowTime, PI.integralMin, PI.integralMax)
                 local correction = PI.kp * err + PI.ki * PI.integral
-                local rateMin, rateMax = 0.65, 1.45
-                if config.spam_ver == "bursts" then
-                    rateMin, rateMax = 0.75, 1.65
-                end
-                PI.effectiveRate = math.clamp(activeTargetRate + correction, activeTargetRate * rateMin, activeTargetRate * rateMax)
+                PI.effectiveRate = math.clamp(activeTargetRate + correction, activeTargetRate * 0.75, activeTargetRate * 1.65)
                 PI.windowTime = 0
                 PI.windowFires = 0
             end
@@ -5333,10 +3876,8 @@ VMaxTrack(RunService.Heartbeat:Connect(function(dt)
                 SpamAcc = maxBurstAcc
             end
 
-            local clashThrottle = 1
-            if config.spam_ver == "bursts" and (antiLagScale < 1.0 or safeDt > 0.025) then
-                clashThrottle = 0.65
-            end
+            -- Scale frame fire budget smoothly during sustained clashes or elevated dt to prevent frame-time spikes
+            local clashThrottle = (antiLagScale < 1.0 or safeDt > 0.025) and 0.65 or 1.0
             local maxFrameFires = math.max(1, math.floor(SPAM_MAX_PER_FRAME * antiLagScale * clashThrottle))
             local fires = math.floor(SpamAcc / interval)
             if fires > maxFrameFires then fires = maxFrameFires end
@@ -5346,6 +3887,13 @@ VMaxTrack(RunService.Heartbeat:Connect(function(dt)
                 PI.windowFires = PI.windowFires + fires
                 for _ = 1, fires do
                     SendParry()
+                    cpsTail = (cpsTail % SPAM_RING_CAP) + 1
+                    if cpsCount == SPAM_RING_CAP then
+                        cpsHead = (cpsHead % SPAM_RING_CAP) + 1
+                    else
+                        cpsCount += 1
+                    end
+                    realSpamTimestamps[cpsTail] = now
                 end
             end
         else
@@ -5353,14 +3901,25 @@ VMaxTrack(RunService.Heartbeat:Connect(function(dt)
         end
     end
 
-    if SpeedFrame.Visible then
-        hudUpdateAcc += safeDt
-        if hudUpdateAcc >= 0.08 then
-            hudUpdateAcc = 0
-            UpdateBallSpeedHUD()
-        end
-    else
+    while cpsCount > 0 and (now - realSpamTimestamps[cpsHead]) > 1 do
+        cpsHead = (cpsHead % SPAM_RING_CAP) + 1
+        cpsCount -= 1
+    end
+    liveMeasuredCPS = spamActive and cpsCount or 0
+
+    hudUpdateAcc += safeDt
+    if hudUpdateAcc >= 0.08 then
         hudUpdateAcc = 0
+        if StatsFrame.Visible then
+            local pingRounded = math.floor(Snapshot.ping + 0.5)
+            StatsLabel.Text = string.format("Ping: %dms  |  CPS: %d", pingRounded, liveMeasuredCPS)
+        end
+        if SpeedFrame.Visible then
+            local speed = GetBallSpeed()
+            ballStats.current = math.floor(speed + 0.5)
+            if speed > ballStats.peak then ballStats.peak = math.floor(speed + 0.5) end
+            SpeedLabel.Text = string.format("%d (%d)", ballStats.current, ballStats.peak)
+        end
     end
 end))
 
@@ -5409,7 +3968,7 @@ local function GetEffectiveAccuracyValue()
     if config.random_accuracy_35_75 then
         local low = math.clamp(math.floor(tonumber(config.random_accuracy_min) or 35), 1, 100)
         local high = math.clamp(math.floor(tonumber(config.random_accuracy_max) or 75), 1, 100)
-        if low > high then low, high = high, low end
+        if low > high then low = high end
         if high <= low then
             _G._417_accRoll = low
             return low
@@ -5558,10 +4117,6 @@ local parryAttemptAt = setmetatable({}, { __mode = "k" })
 local ballPrevPos = setmetatable({}, { __mode = "k" })
 local ballPrevTime = setmetatable({}, { __mode = "k" })
 local ballMoveVel = setmetatable({}, { __mode = "k" })
-local ballAccRoll = setmetatable({}, { __mode = "k" })
-_G._417_resetAccRolls = function()
-    table.clear(ballAccRoll)
-end
 
 _G._417_cdGuard.getCooldownState = function()
     local cd = _G._417_cdGuard
@@ -5611,7 +4166,6 @@ local function onAutoParryHeartbeat()
 
     local realBall = collectRealBallsInto(_reusableBalls)
     if #_reusableBalls == 0 then return end
-    if _G._417_parryWindow then _G._417_parryWindow() end
 
     local props = BallHelper.ball.properties
     local realBallTarget = realBall and realBall:GetAttribute("target")
@@ -5641,14 +4195,11 @@ local function onAutoParryHeartbeat()
                 tracked_balls[ball] = true
                 VMaxTrack(ball:GetAttributeChangedSignal("target"):Connect(function()
                     parried_balls[ball] = nil
-                    parryAttemptAt[ball] = nil
-                    ballAccRoll[ball] = nil
                     parryActive = false
                 end))
                 VMaxTrack(ball.Destroying:Connect(function()
                     parried_balls[ball] = nil
                     parryAttemptAt[ball] = nil
-                    ballAccRoll[ball] = nil
                     tracked_balls[ball] = nil
                     Ball_Zoomies_Cache[ball] = nil
                 end))
@@ -5680,11 +4231,7 @@ local function onAutoParryHeartbeat()
                     local maxTargetDistance = pingBase + math.max(rawSpeed / math.max(speedCoefficient * minPossibleMult, 0.35), 9.0)
 
                     if closingDot > 0.15 and (distance <= maxTargetDistance or predictedDist <= maxTargetDistance) then
-                        local rolledAcc = ballAccRoll[ball]
-                        if not rolledAcc then
-                            rolledAcc = GetEffectiveAccuracyValue()
-                            ballAccRoll[ball] = rolledAcc
-                        end
+                        local rolledAcc = GetEffectiveAccuracyValue()
                         local rolledMult = GetAccuracyMultiplier(rolledAcc)
                         local scaledAg = math.max(speedCoefficient * rolledMult, 0.35)
                         local targetDistance = pingBase + math.max(rawSpeed / scaledAg, 9.0)
@@ -5772,16 +4319,7 @@ SetAutoParry = function(enabled, skipUiSync)
         end
         parryActive = false
     end
-    if not skipUiSync and _G._417_apToggleState then
-        pcall(function()
-            if _G._417_apToggleState:get() ~= nextState then
-                _G._417_apToggleState:set(nextState)
-            end
-        end)
-    end
-    if _G._417_updateAPButton then _G._417_updateAPButton() end
 end
-_G._417_setAutoParry = SetAutoParry
 
 ToggleAutoParryFromKeybind = function()
     SetAutoParry(not config.auto_parry, false)
@@ -5789,6 +4327,7 @@ ToggleAutoParryFromKeybind = function()
 end
 end
 
+-- ==== avatar + esp (scoped: keeps the main chunk under Luau's 200-local limit) ====
 local EnableAvatarSpoofer, DisableAvatarSpoofer, AbilityESP_Enable, AbilityESP_Disable
 do
 local AvatarSpooferState = { userId = nil, applied = false, connAdded = nil, connKillFeed = nil }
@@ -5815,18 +4354,17 @@ local function NormalizeUserId(value)
     return math.floor(n)
 end
 
-local function ApplyAvatar(character, userId, attributeName, suppressHat)
+local function ApplyAvatar(character, userId)
     userId = NormalizeUserId(userId)
     if not character or not userId then return end
     local humanoid = character:FindFirstChildOfClass("Humanoid")
     if not humanoid then return end
-    local attrName = attributeName or "VMaxApplied"
-    if character:GetAttribute(attrName) == userId then return end
-    character:SetAttribute(attrName, userId)
+    if character:GetAttribute("VMaxApplied") == userId then return end
+    character:SetAttribute("VMaxApplied", userId)
     local ok, desc = pcall(function() return Players:GetHumanoidDescriptionFromUserId(userId) end)
-    if not ok or not desc then character:SetAttribute(attrName, nil) return end
+    if not ok or not desc then character:SetAttribute("VMaxApplied", nil) return end
     local ok2, model = pcall(function() return Players:CreateHumanoidModelFromDescription(desc, humanoid.RigType) end)
-    if not ok2 or not model then character:SetAttribute(attrName, nil) return end
+    if not ok2 or not model then character:SetAttribute("VMaxApplied", nil) return end
     for _, child in ipairs(character:GetChildren()) do
         if child:IsA("Accessory") or child:IsA("Shirt") or child:IsA("Pants") or child:IsA("ShirtGraphic") or child:IsA("BodyColors") or child:IsA("CharacterMesh") then
             child:Destroy()
@@ -5879,14 +4417,11 @@ local function ApplyAvatar(character, userId, attributeName, suppressHat)
     end
     model:Destroy()
     AvatarSpooferState.applied = true
-    if not suppressHat and HatSpoofer.enabled and HatSpoofer.accessoryId then
+    if HatSpoofer.enabled and HatSpoofer.accessoryId then
         task.defer(function()
             ApplyHatAccessory(character, HatSpoofer.accessoryId)
         end)
     end
-end
-_G._417_applyAvatarCore = function(character, userId, attributeName, suppressHat)
-    return ApplyAvatar(character, userId, attributeName, suppressHat)
 end
 
 EnableAvatarSpoofer = function(userId)
@@ -5916,7 +4451,7 @@ EnableAvatarSpoofer = function(userId)
     end)
 end
 
-DisableAvatarSpoofer = function(immediate)
+DisableAvatarSpoofer = function()
     local wasEnabled = AvatarSpooferState.userId ~= nil
     AvatarSpooferState.userId = nil
     AvatarSpooferState.applied = false
@@ -5932,777 +4467,13 @@ DisableAvatarSpoofer = function(immediate)
         local char = LocalPlayer.Character
         if char then
             char:SetAttribute("VMaxApplied", nil)
-            if immediate then
-                pcall(ApplyAvatar, char, LocalPlayer.UserId)
-            else
-                task.spawn(function()
-                    task.wait(0.1)
-                    if LocalPlayer.Character then
-                        ApplyAvatar(LocalPlayer.Character, LocalPlayer.UserId)
-                    end
-                end)
-            end
-        end
-    end
-end
-RegisterCleanup(function()
-    DisableAvatarSpoofer(true)
-end)
-
-do
-local OthersAvatar = {
-    enabled = false,
-    userId = nil,
-    token = 0,
-    connAdded = nil,
-    connKillFeed = nil,
-    playerConns = setmetatable({}, { __mode = "k" }),
-}
-
-local function applyToCharacter(char, userId)
-    if not char or not userId or not char.Parent then return end
-    pcall(function()
-        _G._417_applyAvatarCore(char, userId, "VMaxOtherApplied", true)
-    end)
-end
-
-local function watchPlayer(player)
-    if not player or player == LocalPlayer then return end
-    if not OthersAvatar.playerConns[player] then
-        OthersAvatar.playerConns[player] = VMaxTrack(player.CharacterAdded:Connect(function(char)
-            task.wait(0.5)
-            if OthersAvatar.enabled and OthersAvatar.userId then
-                applyToCharacter(char, OthersAvatar.userId)
-            end
-        end))
-    end
-    local char = player.Character
-    if char then
-        task.spawn(function()
-            task.wait(0.3)
-            if OthersAvatar.enabled and OthersAvatar.userId and char.Parent then
-                applyToCharacter(char, OthersAvatar.userId)
-            end
-        end)
-    end
-end
-
-local function unwatchAll()
-    for player, conn in pairs(OthersAvatar.playerConns) do
-        pcall(function() conn:Disconnect() end)
-    end
-    OthersAvatar.playerConns = setmetatable({}, { __mode = "k" })
-end
-
-local function restoreAll()
-    local token = OthersAvatar.token
-    local epoch = _G._417_othersAvatarEpoch or 0
-    for _, player in ipairs(Players:GetPlayers()) do
-        if player ~= LocalPlayer and player.Character then
-            local char = player.Character
-            if char:GetAttribute("VMaxOtherApplied") then
-                char:SetAttribute("VMaxOtherApplied", nil)
-                task.spawn(function()
-                    task.wait(0.05)
-                    if char.Parent and OthersAvatar.token == token and not OthersAvatar.enabled
-                        and (_G._417_othersAvatarEpoch or 0) == epoch then
-                        pcall(function()
-                            _G._417_applyAvatarCore(char, player.UserId, "VMaxOtherApplied", true)
-                        end)
-                        char:SetAttribute("VMaxOtherApplied", nil)
-                    end
-                end)
-            end
-        end
-    end
-end
-
-local function applyKillFeed(child)
-    if not OthersAvatar.enabled or not OthersAvatar.userId then return end
-    if config.avatar_spoofer then return end
-    local holder = child:FindFirstChild("Holder")
-    if holder and holder:FindFirstChild("Left") then
-        local vec = holder.Left:FindFirstChild("Vector")
-        if vec then
-            vec.Image = "rbxthumb://type=AvatarHeadShot&id=" .. OthersAvatar.userId .. "&w=100&h=100"
-        end
-    end
-end
-
-local function bindKillFeed()
-    if OthersAvatar.connKillFeed then
-        pcall(function() OthersAvatar.connKillFeed:Disconnect() end)
-        OthersAvatar.connKillFeed = nil
-    end
-    pcall(function()
-        local pg = LocalPlayer:FindFirstChild("PlayerGui")
-        if not pg then return end
-        local kf = pg:FindFirstChild("KillFeed")
-        if not kf then return end
-        local frame = kf:FindFirstChild("Frame")
-        if not frame then return end
-        OthersAvatar.connKillFeed = VMaxTrack(frame.ChildAdded:Connect(applyKillFeed))
-    end)
-end
-
-EnableOthersAvatarSpoofer = function(userId)
-    userId = tonumber(userId)
-    if not userId or userId < 1 then return end
-    userId = math.floor(userId)
-    _G._417_othersAvatarEpoch = (_G._417_othersAvatarEpoch or 0) + 1
-    OthersAvatar.token += 1
-    OthersAvatar.enabled = true
-    OthersAvatar.userId = userId
-    if OthersAvatar.connAdded then
-        pcall(function() OthersAvatar.connAdded:Disconnect() end)
-        OthersAvatar.connAdded = nil
-    end
-    OthersAvatar.connAdded = VMaxTrack(Players.PlayerAdded:Connect(watchPlayer))
-    for _, player in ipairs(Players:GetPlayers()) do
-        watchPlayer(player)
-    end
-    bindKillFeed()
-    task.spawn(function()
-        task.wait(0.4)
-        if not OthersAvatar.enabled or OthersAvatar.userId ~= userId then return end
-        for _, player in ipairs(Players:GetPlayers()) do
-            if player ~= LocalPlayer and player.Character then
-                applyToCharacter(player.Character, userId)
-            end
-        end
-    end)
-end
-
-DisableOthersAvatarSpoofer = function()
-    OthersAvatar.token += 1
-    OthersAvatar.enabled = false
-    OthersAvatar.userId = nil
-    if OthersAvatar.connAdded then
-        pcall(function() OthersAvatar.connAdded:Disconnect() end)
-        OthersAvatar.connAdded = nil
-    end
-    if OthersAvatar.connKillFeed then
-        pcall(function() OthersAvatar.connKillFeed:Disconnect() end)
-        OthersAvatar.connKillFeed = nil
-    end
-    unwatchAll()
-    restoreAll()
-end
-
-_G._417_othersAvatar = OthersAvatar
-_G._417_enableOthersAvatar = function(userId)
-    return EnableOthersAvatarSpoofer(userId)
-end
-_G._417_disableOthersAvatar = function()
-    return DisableOthersAvatarSpoofer()
-end
-RegisterCleanup(function()
-    DisableOthersAvatarSpoofer()
-end)
-end
-
-do
-    local UserSpoof = {
-        enabled = false,
-        spoofName = "",
-        realName = "",
-        realDisplay = "",
-        conns = {},
-        extraRoots = {},
-        labelConns = setmetatable({}, { __mode = "k" }),
-        destroyConns = setmetatable({}, { __mode = "k" }),
-        originals = setmetatable({}, { __mode = "k" }),
-        applied = setmetatable({}, { __mode = "k" }),
-        characterAddedConn = nil,
-        charDescConn = nil,
-        humConn = nil,
-        hum = nil,
-        humOriginal = nil,
-        applying = nil,
-        playerGui = nil,
-        coreGui = nil,
-        watchersActive = false,
-        othersEnabled = false,
-        othersName = "",
-        otherTokens = {},
-        otherPlayers = {},
-        otherCharConns = setmetatable({}, { __mode = "k" }),
-        otherHumConns = setmetatable({}, { __mode = "k" }),
-        otherHumOriginals = setmetatable({}, { __mode = "k" }),
-        playerConns = setmetatable({}, { __mode = "k" }),
-        playerAddedConn = nil,
-    }
-    _G._417_userSpoof = UserSpoof
-
-    local function sanitize(value)
-        local name = tostring(value or "")
-        name = name:gsub("^%s+", ""):gsub("%s+$", "")
-        name = name:gsub("^@+", "")
-        name = name:gsub("[%c<>]", "")
-        name = name:gsub("^%s+", ""):gsub("%s+$", "")
-        if #name > 20 then name = string.sub(name, 1, 20) end
-        return name
-    end
-
-    local function isOwnGui(obj)
-        local node = obj
-        while node do
-            local name = node.Name
-            if name == "Iris_Window" or name == "VMax_Notifications" or name == "VMax_Error"
-                or name == "VMax_KeySystem" or name == "VMax_spam_btn"
-                or name == "VMax_ball_speed" or name == "VMax_peptide_hud" or name == "VMax_mobile_toggle" then
-                return true
-            end
-            node = node.Parent
-        end
-        return false
-    end
-
-    local function replaceToken(text, token, replacement)
-        if token == "" or replacement == "" then return text end
-        local init = 1
-        local parts = nil
-        while true do
-            local s, e = string.find(text, token, init, true)
-            if not s then break end
-            local before = s > 1 and string.sub(text, s - 1, s - 1) or ""
-            local after = e < #text and string.sub(text, e + 1, e + 1) or ""
-            local beforeOk = before == "" or not string.match(before, "[%w_]")
-            local afterOk = after == "" or not string.match(after, "[%w_]")
-            if beforeOk and afterOk then
-                parts = parts or {}
-                parts[#parts + 1] = string.sub(text, init, s - 1)
-                parts[#parts + 1] = replacement
-                init = e + 1
-            elseif parts then
-                parts[#parts + 1] = string.sub(text, init, e)
-                init = e + 1
-            else
-                init = e + 1
-            end
-        end
-        if not parts then return text end
-        parts[#parts + 1] = string.sub(text, init)
-        return table.concat(parts)
-    end
-
-    local function transform(text)
-        if type(text) ~= "string" or text == "" then return text end
-        if not UserSpoof.enabled and not UserSpoof.othersEnabled then return text end
-        local out = text
-        if UserSpoof.enabled then
-            if UserSpoof.realName ~= "" then
-                out = replaceToken(out, UserSpoof.realName, UserSpoof.spoofName)
-            end
-            if UserSpoof.realDisplay ~= "" and UserSpoof.realDisplay ~= UserSpoof.realName then
-                out = replaceToken(out, UserSpoof.realDisplay, UserSpoof.spoofName)
-            end
-        end
-        if UserSpoof.othersEnabled and UserSpoof.othersName ~= "" then
-            for _, entry in ipairs(UserSpoof.otherTokens) do
-                out = replaceToken(out, entry.token, entry.replacement)
-            end
-        end
-        return out
-    end
-
-    local function rebuildOtherTokens()
-        local tokens = {}
-        local seen = {}
-        local ownName, ownDisplay = LocalPlayer.Name, LocalPlayer.DisplayName
-        for player in pairs(UserSpoof.otherPlayers) do
-            for _, token in ipairs({ player.Name, player.DisplayName }) do
-                if type(token) == "string" and token ~= ""
-                    and token ~= ownName and token ~= ownDisplay
-                    and not seen[token] then
-                    seen[token] = true
-                    tokens[#tokens + 1] = { token = token, replacement = UserSpoof.othersName }
-                end
-            end
-        end
-        UserSpoof.otherTokens = tokens
-    end
-
-    local function applyLabel(label)
-        if (not UserSpoof.enabled and not UserSpoof.othersEnabled) or UserSpoof.applying == label then return end
-        if not label or not label.Parent then return end
-        if isOwnGui(label) then return end
-        local ok, current = pcall(function() return label.Text end)
-        if not ok or type(current) ~= "string" then return end
-        if UserSpoof.applied[label] == current then return end
-        local newText = transform(current)
-        if newText ~= current then
-            UserSpoof.originals[label] = current
-            UserSpoof.applied[label] = newText
-            UserSpoof.applying = label
-            pcall(function() label.Text = newText end)
-            UserSpoof.applying = nil
-        elseif UserSpoof.applied[label] and current ~= UserSpoof.applied[label] then
-            UserSpoof.originals[label] = nil
-            UserSpoof.applied[label] = nil
-        end
-    end
-
-    local function isNameLabel(label)
-        local lname = string.lower(label.Name)
-        return string.find(lname, "name", 1, true) ~= nil
-            or string.find(lname, "user", 1, true) ~= nil
-            or string.find(lname, "title", 1, true) ~= nil
-            or string.find(lname, "caller", 1, true) ~= nil
-            or string.find(lname, "host", 1, true) ~= nil
-            or string.find(lname, "owner", 1, true) ~= nil
-            or string.find(lname, "sender", 1, true) ~= nil
-            or string.find(lname, "recipient", 1, true) ~= nil
-    end
-
-    local function textMatches(label)
-        local ok, current = pcall(function() return label.Text end)
-        if not ok or type(current) ~= "string" or current == "" then return false end
-        if UserSpoof.realName ~= "" and string.find(current, UserSpoof.realName, 1, true) then return true end
-        if UserSpoof.realDisplay ~= "" and string.find(current, UserSpoof.realDisplay, 1, true) then return true end
-        return false
-    end
-
-    local function watchLabel(label, force)
-        if not label or not label.Parent then return end
-        if not (label:IsA("TextLabel") or label:IsA("TextButton")) then return end
-        if UserSpoof.labelConns[label] then
-            applyLabel(label)
-            return
-        end
-        if not force and not isNameLabel(label) and not textMatches(label) then return end
-        local ok, conn = pcall(function()
-            return label:GetPropertyChangedSignal("Text"):Connect(function()
-                applyLabel(label)
-            end)
-        end)
-        if not ok or not conn then return end
-        UserSpoof.labelConns[label] = conn
-        local ok2, destroyConn = pcall(function()
-            return label.Destroying:Connect(function()
-                local textConn = UserSpoof.labelConns[label]
-                if textConn then
-                    pcall(function() textConn:Disconnect() end)
-                    UserSpoof.labelConns[label] = nil
-                end
-                local destroy = UserSpoof.destroyConns[label]
-                if destroy then
-                    pcall(function() destroy:Disconnect() end)
-                    UserSpoof.destroyConns[label] = nil
-                end
-                UserSpoof.originals[label] = nil
-                UserSpoof.applied[label] = nil
-            end)
-        end)
-        if ok2 and destroyConn then
-            UserSpoof.destroyConns[label] = destroyConn
-        end
-        applyLabel(label)
-    end
-
-    local function sweep(root, force)
-        if not root then return end
-        local ok, descendants = pcall(function() return root:GetDescendants() end)
-        if not ok then return end
-        for _, obj in ipairs(descendants) do
-            watchLabel(obj, force)
-        end
-    end
-
-    local function connectRoot(root, force)
-        if not root then return end
-        sweep(root, force)
-        local ok, conn = pcall(function()
-            return root.DescendantAdded:Connect(function(obj)
-                watchLabel(obj, force)
-            end)
-        end)
-        if ok and conn then
-            UserSpoof.conns[#UserSpoof.conns + 1] = conn
-        end
-    end
-
-    local function applyHumanoid(hum)
-        if not UserSpoof.enabled or not hum then return end
-        if UserSpoof.humConn then
-            UserSpoof.humConn:Disconnect()
-            UserSpoof.humConn = nil
-        end
-        if UserSpoof.hum ~= hum then
-            UserSpoof.hum = hum
-            UserSpoof.humOriginal = hum.DisplayName
-        end
-        pcall(function() hum.DisplayName = UserSpoof.spoofName end)
-        UserSpoof.humConn = hum:GetPropertyChangedSignal("DisplayName"):Connect(function()
-            if UserSpoof.enabled and hum.DisplayName ~= UserSpoof.spoofName then
-                pcall(function() hum.DisplayName = UserSpoof.spoofName end)
-            end
-        end)
-    end
-
-    local function applyCharacter(char)
-        if not UserSpoof.enabled or not char then return end
-        if UserSpoof.charDescConn then
-            UserSpoof.charDescConn:Disconnect()
-            UserSpoof.charDescConn = nil
-        end
-        local hum = char:FindFirstChildOfClass("Humanoid")
-        if hum then applyHumanoid(hum) end
-        sweep(char, true)
-        UserSpoof.charDescConn = char.DescendantAdded:Connect(function(obj)
-            if obj:IsA("Humanoid") then
-                applyHumanoid(obj)
-            else
-                watchLabel(obj, true)
-            end
-        end)
-    end
-
-    local function connectWorkspaceRoots()
-        local function add(root)
-            if root then
-                UserSpoof.extraRoots[#UserSpoof.extraRoots + 1] = root
-                connectRoot(root)
-            end
-        end
-        add(workspace:FindFirstChild("Leaderboards"))
-        local spawn = workspace:FindFirstChild("Spawn")
-        add(spawn and spawn:FindFirstChild("Leaderboards"))
-    end
-
-    local function applyOtherHumanoid(hum)
-        if not UserSpoof.othersEnabled or not hum then return end
-        if UserSpoof.otherHumOriginals[hum] == nil then
-            UserSpoof.otherHumOriginals[hum] = hum.DisplayName
-        end
-        pcall(function() hum.DisplayName = UserSpoof.othersName end)
-        if not UserSpoof.otherHumConns[hum] then
-            UserSpoof.otherHumConns[hum] = VMaxTrack(hum:GetPropertyChangedSignal("DisplayName"):Connect(function()
-                if UserSpoof.othersEnabled and hum.DisplayName ~= UserSpoof.othersName then
-                    pcall(function() hum.DisplayName = UserSpoof.othersName end)
-                end
-            end))
-        end
-    end
-
-    local function watchOtherCharacter(player, char)
-        if not char or UserSpoof.otherCharConns[char] then return end
-        local conns = {}
-        UserSpoof.otherCharConns[char] = conns
-        local hum = char:FindFirstChildOfClass("Humanoid")
-        if hum then applyOtherHumanoid(hum) end
-        for _, obj in ipairs(char:GetDescendants()) do
-            if obj:IsA("Humanoid") then
-                applyOtherHumanoid(obj)
-            else
-                watchLabel(obj, true)
-            end
-        end
-        conns[#conns + 1] = VMaxTrack(char.DescendantAdded:Connect(function(obj)
-            if obj:IsA("Humanoid") then
-                applyOtherHumanoid(obj)
-            else
-                watchLabel(obj, true)
-            end
-        end))
-        conns[#conns + 1] = VMaxTrack(char.Destroying:Connect(function()
-            for _, conn in ipairs(conns) do
-                pcall(function() conn:Disconnect() end)
-            end
-            UserSpoof.otherCharConns[char] = nil
-        end))
-        sweep(char, true)
-    end
-
-    local function applyOtherCharacter(player, char)
-        if not UserSpoof.othersEnabled or not char or player == LocalPlayer then return end
-        watchOtherCharacter(player, char)
-        local hum = char:FindFirstChildOfClass("Humanoid")
-        if hum then applyOtherHumanoid(hum) end
-    end
-
-    local function addOtherPlayer(player, skipSweep)
-        if not player or player == LocalPlayer then return end
-        if not UserSpoof.otherPlayers[player] then
-            UserSpoof.otherPlayers[player] = true
-            rebuildOtherTokens()
-        end
-        if not UserSpoof.othersEnabled then return end
-        if not UserSpoof.playerConns[player] then
-            UserSpoof.playerConns[player] = VMaxTrack(player.CharacterAdded:Connect(function(char)
-                task.wait(0.1)
-                if UserSpoof.othersEnabled then
-                    applyOtherCharacter(player, char)
-                end
-            end))
-        end
-        if player.Character then
-            applyOtherCharacter(player, player.Character)
-        end
-        if not skipSweep then
-            sweep(UserSpoof.playerGui)
-            sweep(UserSpoof.coreGui)
-            for _, root in ipairs(UserSpoof.extraRoots) do
-                sweep(root)
-            end
-        end
-    end
-
-    local function restoreLabels()
-        for label, appliedText in pairs(UserSpoof.applied) do
-            if label and label.Parent then
-                local ok, current = pcall(function() return label.Text end)
-                if ok and current == appliedText then
-                    local original = UserSpoof.originals[label]
-                    if original then
-                        pcall(function() label.Text = original end)
-                    end
-                end
-            end
-        end
-        UserSpoof.originals = setmetatable({}, { __mode = "k" })
-        UserSpoof.applied = setmetatable({}, { __mode = "k" })
-    end
-
-    local function disconnectAll()
-        for _, conn in ipairs(UserSpoof.conns) do
-            pcall(function() conn:Disconnect() end)
-        end
-        UserSpoof.conns = {}
-        UserSpoof.extraRoots = {}
-        for _, conn in pairs(UserSpoof.labelConns) do
-            pcall(function() conn:Disconnect() end)
-        end
-        UserSpoof.labelConns = setmetatable({}, { __mode = "k" })
-        for _, conn in pairs(UserSpoof.destroyConns) do
-            pcall(function() conn:Disconnect() end)
-        end
-        UserSpoof.destroyConns = setmetatable({}, { __mode = "k" })
-        if UserSpoof.characterAddedConn then
-            pcall(function() UserSpoof.characterAddedConn:Disconnect() end)
-            UserSpoof.characterAddedConn = nil
-        end
-        if UserSpoof.charDescConn then
-            pcall(function() UserSpoof.charDescConn:Disconnect() end)
-            UserSpoof.charDescConn = nil
-        end
-        if UserSpoof.humConn then
-            pcall(function() UserSpoof.humConn:Disconnect() end)
-            UserSpoof.humConn = nil
-        end
-    end
-
-    local function sweepSharedRoots()
-        sweep(UserSpoof.playerGui)
-        sweep(UserSpoof.coreGui)
-        for _, root in ipairs(UserSpoof.extraRoots) do
-            sweep(root)
-        end
-    end
-
-    local function ensureWatchers()
-        if UserSpoof.watchersActive then return end
-        UserSpoof.watchersActive = true
-        UserSpoof.playerGui = LocalPlayer:FindFirstChild("PlayerGui")
-        UserSpoof.coreGui = game:FindFirstChild("CoreGui")
-        if not UserSpoof.playerGui then
-            task.spawn(function()
-                local pg = LocalPlayer:WaitForChild("PlayerGui", 10)
-                if pg and UserSpoof.watchersActive then
-                    UserSpoof.playerGui = pg
-                    connectRoot(pg)
-                end
-            end)
-        else
-            connectRoot(UserSpoof.playerGui)
-        end
-        if UserSpoof.coreGui then connectRoot(UserSpoof.coreGui, true) end
-        connectWorkspaceRoots()
-        UserSpoof.characterAddedConn = VMaxTrack(LocalPlayer.CharacterAdded:Connect(function(char)
-            task.wait(0.1)
-            if UserSpoof.enabled then applyCharacter(char) end
-        end))
-        UserSpoof.playerAddedConn = VMaxTrack(Players.PlayerAdded:Connect(function(player)
-            addOtherPlayer(player)
-        end))
-        for _, player in ipairs(Players:GetPlayers()) do
-            addOtherPlayer(player, true)
-        end
-    end
-
-    local function stopWatchers()
-        if not UserSpoof.watchersActive then return end
-        UserSpoof.watchersActive = false
-        disconnectAll()
-        if UserSpoof.playerAddedConn then
-            pcall(function() UserSpoof.playerAddedConn:Disconnect() end)
-            UserSpoof.playerAddedConn = nil
-        end
-        for char, conns in pairs(UserSpoof.otherCharConns) do
-            for _, conn in ipairs(conns) do
-                pcall(function() conn:Disconnect() end)
-            end
-            UserSpoof.otherCharConns[char] = nil
-        end
-        UserSpoof.otherCharConns = setmetatable({}, { __mode = "k" })
-        for player, conn in pairs(UserSpoof.playerConns) do
-            pcall(function() conn:Disconnect() end)
-        end
-        UserSpoof.playerConns = setmetatable({}, { __mode = "k" })
-        UserSpoof.playerGui = nil
-        UserSpoof.coreGui = nil
-    end
-
-    function UserSpoof.enable(name)
-        name = sanitize(name)
-        if name == "" then return false end
-        local same = UserSpoof.enabled and UserSpoof.spoofName == name
-        UserSpoof.enabled = true
-        UserSpoof.spoofName = name
-        UserSpoof.realName = LocalPlayer.Name
-        UserSpoof.realDisplay = LocalPlayer.DisplayName
-        ensureWatchers()
-        if not same then
-            restoreLabels()
-            sweepSharedRoots()
-            for player in pairs(UserSpoof.otherPlayers) do
-                if player.Character then sweep(player.Character, true) end
-            end
-        end
-        if LocalPlayer.Character then
             task.spawn(function()
                 task.wait(0.1)
-                if UserSpoof.enabled and LocalPlayer.Character then
-                    applyCharacter(LocalPlayer.Character)
+                if LocalPlayer.Character then
+                    ApplyAvatar(LocalPlayer.Character, LocalPlayer.UserId)
                 end
             end)
         end
-        return true
-    end
-
-    function UserSpoof.disable()
-        if not UserSpoof.enabled then return end
-        UserSpoof.enabled = false
-        UserSpoof.spoofName = ""
-        if UserSpoof.charDescConn then
-            pcall(function() UserSpoof.charDescConn:Disconnect() end)
-            UserSpoof.charDescConn = nil
-        end
-        if UserSpoof.humConn then
-            pcall(function() UserSpoof.humConn:Disconnect() end)
-            UserSpoof.humConn = nil
-        end
-        if UserSpoof.hum and UserSpoof.hum.Parent then
-            pcall(function()
-                UserSpoof.hum.DisplayName = UserSpoof.humOriginal or LocalPlayer.DisplayName
-            end)
-        end
-        UserSpoof.hum = nil
-        UserSpoof.humOriginal = nil
-        if UserSpoof.othersEnabled then
-            restoreLabels()
-            sweepSharedRoots()
-        else
-            stopWatchers()
-            restoreLabels()
-        end
-    end
-
-    function UserSpoof.enableOthers(name)
-        name = sanitize(name)
-        if name == "" then return false end
-        local same = UserSpoof.othersEnabled and UserSpoof.othersName == name
-        UserSpoof.othersEnabled = true
-        UserSpoof.othersName = name
-        ensureWatchers()
-        rebuildOtherTokens()
-        if not same then restoreLabels() end
-        for _, player in ipairs(Players:GetPlayers()) do
-            if player ~= LocalPlayer then
-                addOtherPlayer(player, true)
-                if player.Character then
-                    applyOtherCharacter(player, player.Character)
-                end
-            end
-        end
-        sweepSharedRoots()
-        for player in pairs(UserSpoof.otherPlayers) do
-            if player.Character then
-                local hum = player.Character:FindFirstChildOfClass("Humanoid")
-                if hum then applyOtherHumanoid(hum) end
-                sweep(player.Character, true)
-            end
-        end
-        return true
-    end
-
-    function UserSpoof.disableOthers()
-        if not UserSpoof.othersEnabled then return end
-        UserSpoof.othersEnabled = false
-        UserSpoof.othersName = ""
-        for hum, original in pairs(UserSpoof.otherHumOriginals) do
-            if hum and hum.Parent then
-                pcall(function() hum.DisplayName = original end)
-            end
-        end
-        UserSpoof.otherHumOriginals = setmetatable({}, { __mode = "k" })
-        for hum, conn in pairs(UserSpoof.otherHumConns) do
-            pcall(function() conn:Disconnect() end)
-        end
-        UserSpoof.otherHumConns = setmetatable({}, { __mode = "k" })
-        for char, conns in pairs(UserSpoof.otherCharConns) do
-            for _, conn in ipairs(conns) do
-                pcall(function() conn:Disconnect() end)
-            end
-            UserSpoof.otherCharConns[char] = nil
-        end
-        UserSpoof.otherCharConns = setmetatable({}, { __mode = "k" })
-        for player, conn in pairs(UserSpoof.playerConns) do
-            pcall(function() conn:Disconnect() end)
-        end
-        UserSpoof.playerConns = setmetatable({}, { __mode = "k" })
-        UserSpoof.otherPlayers = {}
-        UserSpoof.otherTokens = {}
-        if UserSpoof.enabled then
-            restoreLabels()
-            sweepSharedRoots()
-            if LocalPlayer.Character then applyCharacter(LocalPlayer.Character) end
-            for _, player in ipairs(Players:GetPlayers()) do
-                if player ~= LocalPlayer and player.Character then
-                    sweep(player.Character, true)
-                end
-            end
-        else
-            stopWatchers()
-            restoreLabels()
-        end
-    end
-
-    function UserSpoof.uninstall()
-        UserSpoof.disableOthers()
-        UserSpoof.disable()
-        UserSpoof.realName = ""
-        UserSpoof.realDisplay = ""
-        UserSpoof.playerGui = nil
-        UserSpoof.coreGui = nil
-    end
-
-    SanitizeUsername = sanitize
-
-    EnableUsernameSpoofer = function(name)
-        return UserSpoof.enable(name)
-    end
-
-    DisableUsernameSpoofer = function()
-        UserSpoof.disable()
-    end
-
-    EnableOthersUsernameSpoofer = function(name)
-        return UserSpoof.enableOthers(name)
-    end
-
-    DisableOthersUsernameSpoofer = function()
-        UserSpoof.disableOthers()
     end
 end
 
@@ -6714,10 +4485,6 @@ local function Color3ToRGBString(color)
         math.floor(color.B * 255 + 0.5))
 end
 local ESP_RGB_STR = Color3ToRGBString(ESP_COLOR)
-local ABILITY_PASSIVE_RGB = Color3ToRGBString(Color3.fromRGB(210, 195, 198))
-local ABILITY_READY_RGB = ESP_RGB_STR
-local ABILITY_ACTIVE_RGB = Color3ToRGBString(RED_GLOW)
-local ABILITY_COUNTDOWN_RGB = Color3ToRGBString(Color3.fromRGB(220, 175, 180))
 
 local AbilityESP = {
     enabled = false,
@@ -6750,18 +4517,6 @@ local function TryRequireAbilities()
     return false
 end
 
-local function GetAbilityCooldownTotal(player, ability)
-    if not ability or ability == "" then return nil end
-    if not TryRequireAbilities() then return nil end
-    local getter = AbilityESP.abilitiesModule.getAbilityCooldown
-    if type(getter) ~= "function" then return nil end
-    local ok, value = pcall(getter, player, ability)
-    if ok and type(value) == "number" and value > 0 then
-        return value
-    end
-    return nil
-end
-
 local function CreateAbilityBillboard(player, character)
     if player == LocalPlayer then return end
     local head = character:FindFirstChild("Head") or character:WaitForChild("Head", 5)
@@ -6786,36 +4541,14 @@ local function CreateAbilityBillboard(player, character)
     label.BackgroundTransparency = 1
     label.TextColor3 = ESP_COLOR
     label.RichText = true
-    label.TextScaled = false
-    label.TextSize = 9
+    label.TextSize = 14
     label.Font = Enum.Font.ArialBold
     label.TextStrokeTransparency = 0.35
     label.TextStrokeColor3 = VANTA_BG
     label.Text = string.format('<font color="%s">%s</font>', ESP_RGB_STR, player.DisplayName)
     label.Parent = bb
 
-    local barTrack = Instance.new("Frame")
-    barTrack.Name = "CooldownTrack"
-    barTrack.AnchorPoint = Vector2.new(0, 1)
-    barTrack.Position = UDim2.new(0, 0, 1, 0)
-    barTrack.Size = UDim2.new(1, 0, 0, 3)
-    barTrack.BackgroundColor3 = VANTA_BG
-    barTrack.BackgroundTransparency = 0.2
-    barTrack.BorderSizePixel = 0
-    barTrack.Visible = false
-    barTrack.Parent = bb
-
-    local barFill = Instance.new("Frame")
-    barFill.Name = "CooldownFill"
-    barFill.Size = UDim2.new(0, 0, 1, 0)
-    barFill.BackgroundColor3 = RED_GLOW
-    barFill.BorderSizePixel = 0
-    barFill.Parent = barTrack
-
-    AbilityESP.billboards[player] = {
-        gui = bb, label = label, head = head, barTrack = barTrack, barFill = barFill,
-        ability = nil, activeStart = nil, activeTotal = nil, wasActive = false,
-    }
+    AbilityESP.billboards[player] = { gui = bb, label = label, head = head }
 end
 
 local function EnsureAbilityBillboard(player)
@@ -6832,12 +4565,11 @@ end
 local function UpdateAbilityBillboard(player, data)
     if player == LocalPlayer then return end
     local char = player.Character
-    local gui = data.gui
     if not char or not char.Parent or char.Parent ~= workspace.Alive then
-        if gui.Enabled then gui.Enabled = false end
+        data.gui.Enabled = false
         return
     end
-    if gui.Enabled ~= AbilityESP.enabled then gui.Enabled = AbilityESP.enabled end
+    data.gui.Enabled = AbilityESP.enabled
     if not AbilityESP.enabled then return end
 
     local ability = player:GetAttribute("CurrentlyEquippedAbility")
@@ -6845,107 +4577,44 @@ local function UpdateAbilityBillboard(player, data)
         ability = player:GetAttribute("EquippedAbility")
     end
     if not ability or ability == "" then
-        local labelText = string.format('<font color="%s">%s</font>', ESP_RGB_STR, player.DisplayName)
-        if data.lastLabel ~= labelText then
-            data.lastLabel = labelText
-            data.label.Text = labelText
-        end
-        if data.barTrack and data.barTrack.Visible then data.barTrack.Visible = false end
+        data.label.Text = string.format('<font color="%s">%s</font>', ESP_RGB_STR, player.DisplayName)
         return
     end
 
-    local now = workspace:GetServerTimeNow()
-    local expiration = math.max(
-        tonumber(char:GetAttribute("CooldownExpiration")) or 0,
-        tonumber(player:GetAttribute("CooldownExpiration")) or 0
-    )
-    local remaining = math.max(expiration - now, 0)
-    local isActive = char:GetAttribute("AbilityActive") == true
-
-    if data.ability ~= ability then
-        data.ability = ability
-        data.activeStart = nil
-        data.activeTotal = nil
-        data.wasActive = isActive
-        data.total = nil
-        data.totalAt = 0
-    end
-    if isActive and not data.wasActive then
-        data.activeStart = now
-        data.activeTotal = GetAbilityCooldownTotal(player, ability)
-    end
-    data.wasActive = isActive
-    if data.activeStart and data.activeTotal and data.activeTotal > 0 then
-        local estimated = data.activeTotal - (now - data.activeStart)
-        if estimated <= 0 then
-            data.activeStart = nil
-            data.activeTotal = nil
-        elseif estimated > remaining then
-            remaining = estimated
-        end
-    end
-
-    local status, statusRGB
+    local status, color
     if PassiveSet[ability] then
         status = "Passive"
-        statusRGB = ABILITY_PASSIVE_RGB
+        color = Color3.fromRGB(210, 195, 198)
     elseif ChargeAbilities[ability] then
         local ci = ChargeAbilities[ability]
         local charges = char:GetAttribute(ci.ChargeAttr) or player:GetAttribute(ci.ChargeAttr) or 0
-        if charges > 0 then
-            status = "Ready"
-            statusRGB = ABILITY_READY_RGB
-        else
-            status = remaining > 0.05 and string.format("Empty %.1fs", remaining) or "Empty"
-            statusRGB = ABILITY_ACTIVE_RGB
-        end
-    elseif isActive then
-        status = remaining > 0.05 and string.format("ACTIVE %.1fs", remaining) or "ACTIVE"
-        statusRGB = ABILITY_ACTIVE_RGB
-    elseif remaining > 0.05 then
-        status = string.format("%.1fs", remaining)
-        statusRGB = ABILITY_COUNTDOWN_RGB
+        status = charges > 0 and "Ready" or "Empty"
+        color = charges > 0 and Color3.fromRGB(255, 255, 255) or RED_GLOW
+    elseif char:GetAttribute("AbilityActive") then
+        status = "ACTIVE"
+        color = RED_GLOW
     else
-        status = "Ready"
-        statusRGB = ABILITY_READY_RGB
-    end
-
-    local total = data.total
-    if not total or now - (data.totalAt or 0) > 2 then
-        data.totalAt = now
-        local refreshed = GetAbilityCooldownTotal(player, ability)
-        if refreshed then
-            data.total = refreshed
-            total = refreshed
+        local onCd = false
+        if TryRequireAbilities() and AbilityESP.abilitiesModule.getAbilityCooldown then
+            local ok, cd = pcall(function() return AbilityESP.abilitiesModule.getAbilityCooldown(player, ability) end)
+            if ok and cd and cd > 0 then onCd = true end
+        end
+        if onCd then
+            status = "CD"
+            color = Color3.fromRGB(220, 175, 180)
+        else
+            status = "Ready"
+            color = Color3.fromRGB(255, 255, 255)
         end
     end
-    total = total or data.activeTotal
-    local showBar = false
-    if not PassiveSet[ability] and not ChargeAbilities[ability] and remaining > 0.05 and total and total > 0.1 then
-        showBar = true
-        if data.barFill then
-            local progress = math.clamp(1 - remaining / total, 0, 1)
-            if math.abs(progress - (data.barProgress or -1)) >= 0.01 then
-                data.barProgress = progress
-                data.barFill.Size = UDim2.new(progress, 0, 1, 0)
-            end
-        end
-    end
-    if data.barTrack and data.barTrack.Visible ~= showBar then
-        data.barTrack.Visible = showBar
-        if not showBar then data.barProgress = nil end
-    end
 
-    local labelText = string.format(
+    local statusStr = Color3ToRGBString(color)
+    data.label.Text = string.format(
         '<font color="%s">%s</font> [<font color="%s">%s</font> | <font color="%s">%s</font>]',
         ESP_RGB_STR, player.DisplayName,
         ESP_RGB_STR, ability,
-        statusRGB, status
+        statusStr, status
     )
-    if data.lastLabel ~= labelText then
-        data.lastLabel = labelText
-        data.label.Text = labelText
-    end
 end
 
 AbilityESP_Enable = function()
@@ -6961,7 +4630,7 @@ AbilityESP_Enable = function()
     AbilityESP.updateConn = VMaxTrack(RunService.Heartbeat:Connect(function()
         if not AbilityESP.enabled then return end
         local now = os.clock()
-        if now - AbilityESP.lastUpdate < 0.10 then return end
+        if now - AbilityESP.lastUpdate < 0.30 then return end
         AbilityESP.lastUpdate = now
         for _, player in ipairs(Players:GetPlayers()) do
             if player ~= LocalPlayer then
@@ -6991,8 +4660,6 @@ end))
 end
 
 local VMaxCurveOptions = { "camera", "dot", "backwards", "up", "down" }
-local VMaxAimTargetOptions = { "mouse", "camera" }
-local VMaxClashCurveOptions = { "neutral", "dot" }
 local VMaxKeybindCapture = nil
 local VMaxKeybindActiveState = nil
 
@@ -7033,42 +4700,27 @@ _G._417_input_conn = VMaxTrack(UserInputService.InputBegan:Connect(function(inpu
     end
 end))
 
-local function VMaxToggle(label, tbl, key, onChange, writeTable, saveNow)
+local function VMaxToggle(label, tbl, key, onChange, writeTable)
     local state = Iris.TableState(tbl, key, function(value)
-        if writeTable ~= false then
-            tbl[key] = value
-        end
         if onChange then
             onChange(value)
         end
-        SaveConfig(saveNow == true)
+        SaveConfig(false)
         return writeTable ~= false
     end)
     Iris.Checkbox({ label }, { isChecked = state })
-    return state
 end
 
-local function VMaxInput(label, hint, tbl, key, onChange, writeTable, saveNow)
+local function VMaxInput(label, hint, tbl, key, onChange, writeTable)
     local state = Iris.TableState(tbl, key, function(value)
         value = tostring(value or "")
-        if writeTable ~= false then
-            tbl[key] = value
-        end
         if onChange then
             onChange(value)
         end
-        SaveConfig(saveNow == true)
+        SaveConfig(false)
         return writeTable ~= false
     end)
     Iris.InputText({ label, hint }, { text = state })
-end
-
-local function VMaxSpoofToggle(label, tbl, key, onChange, writeTable)
-    return VMaxToggle(label, tbl, key, onChange, writeTable, true)
-end
-
-local function VMaxSpoofInput(label, hint, tbl, key, onChange, writeTable)
-    return VMaxInput(label, hint, tbl, key, onChange, writeTable, true)
 end
 
 local function VMaxKeybind(label, currentKey, onChanged)
@@ -7130,83 +4782,22 @@ function BuildVMaxUI()
     local targetWidth = math.min(430, maxWidth)
     local targetHeight = math.clamp(viewport.Y * (VMaxIsTouch and 0.72 or 0.55), 320, 520)
     targetHeight = math.min(targetHeight, maxHeight)
-    local savedSize = CfgPos.decVec2(config.window_size)
-    local initWidth = targetWidth
-    local initHeight = targetHeight
-    if savedSize then
-        initWidth = math.clamp(savedSize.X, 220, maxWidth)
-        initHeight = math.clamp(savedSize.Y, 180, maxHeight)
-    end
-    local defaultPos = Vector2.new(
-        math.max(margin, (viewport.X - initWidth) * 0.5),
-        math.max(margin + topInset, (viewport.Y - initHeight) * 0.5)
-    )
-    local windowSize = Iris.State(Vector2.new(initWidth, initHeight))
-    local windowPos = Iris.State(CfgPos.decVec2(config.window_pos, defaultPos))
-    if not windowSize.__vmaxBound then
-        windowSize.__vmaxBound = true
-        windowSize:onChange(function(value)
-            local encoded = CfgPos.encVec2(value)
-            if encoded then
-                config.window_size = encoded
-                SaveConfig(false)
-            end
-        end)
-    end
-    if not windowPos.__vmaxBound then
-        windowPos.__vmaxBound = true
-        windowPos:onChange(function(value)
-            local encoded = CfgPos.encVec2(value)
-            if encoded then
-                config.window_pos = encoded
-                SaveConfig(false)
-            end
-        end)
-    end
+    local windowSize = Iris.State(Vector2.new(targetWidth, targetHeight))
+    local windowPos = Iris.State(Vector2.new(
+        math.max(margin, (viewport.X - targetWidth) * 0.5),
+        math.max(margin + topInset, (viewport.Y - targetHeight) * 0.5)
+    ))
     _G._417_windowSize = windowSize
     _G._417_windowPos = windowPos
 
-    local window = Iris.Window({ "v-max xtreme red" }, { size = windowSize, position = windowPos })
+    local window = Iris.Window({ "Yarazen V Hybrid Evo" }, { size = windowSize, position = windowPos })
     if window and window.Instance then
-        local windowInstance = window.Instance
-        _G._417_window = windowInstance
+        _G._417_window = window.Instance
         _G._417_windowWidget = window
-        if _G._417_windowSetupInstance ~= windowInstance then
-            _G._417_windowSetupInstance = windowInstance
-            pcall(VMaxSweepStaleUi, _configGen)
-            -- Iris mutates state.value directly while dragging/resizing, so onChange does not fire for those; poll the live state and persist real changes.
-            task.spawn(function()
-                local gen = _G._417_gen
-                local lastSize, lastPos = windowSize:get(), windowPos:get()
-                while _G._417_gen == gen and _G._417_window == windowInstance and windowInstance.Parent ~= nil do
-                    local size = windowSize:get()
-                    local pos = windowPos:get()
-                    local changed = false
-                    if size and size ~= lastSize then
-                        local encoded = CfgPos.encVec2(size)
-                        if encoded then
-                            config.window_size = encoded
-                            lastSize = size
-                            changed = true
-                        end
-                    end
-                    if pos and pos ~= lastPos then
-                        local encoded = CfgPos.encVec2(pos)
-                        if encoded then
-                            config.window_pos = encoded
-                            lastPos = pos
-                            changed = true
-                        end
-                    end
-                    if changed then SaveConfig(false) end
-                    task.wait(0.4)
-                end
-            end)
-            if VMaxIsTouch then
-                local container = windowInstance:FindFirstChild("WindowContainer", true)
-                if container and container:IsA("ScrollingFrame") then
-                    container.ScrollingDirection = Enum.ScrollingDirection.Y
-                end
+        if VMaxIsTouch then
+            local container = window.Instance:FindFirstChild("WindowContainer", true)
+            if container and container:IsA("ScrollingFrame") then
+                container.ScrollingDirection = Enum.ScrollingDirection.Y
             end
         end
     end
@@ -7237,62 +4828,43 @@ function BuildVMaxUI()
 
     Iris.Tab({ "v-ap" })
         Iris.SeparatorText({ "auto parry" })
-        local apToggleState = VMaxToggle("ap", config, "auto_parry", function(value)
+        VMaxToggle("auto-parry", config, "auto_parry", function(value)
             SetAutoParry(value, true)
         end, false)
-        _G._417_apToggleState = apToggleState
-        VMaxToggle("mobile button", config, "show_ap", function(value)
-            if _G._417_setAPVisible then _G._417_setAPVisible(value) end
-        end)
-        VMaxKeybind("ap keybind", config.auto_parry_keybind, function(newKey)
+        VMaxKeybind("auto-parry keybind", config.auto_parry_keybind, function(newKey)
             config.auto_parry_keybind = newKey
             SaveConfig(false)
         end)
 
         Iris.SeparatorText({ "cooldown protection" })
-        VMaxToggle("cd prot", config, "cooldown_protection", function(value)
+        VMaxToggle("cd protection", config, "cooldown_protection", function(value)
             config.cooldown_protection = value
             SetAutoParry(config.auto_parry, true)
         end)
 
         Iris.SeparatorText({ "aim" })
+        VMaxToggle("random accuracy", config, "random_accuracy_35_75")
+
+        local randomMinState = Iris.TableState(config, "random_accuracy_min", function(value)
+            config.random_accuracy_min = math.clamp(math.floor(tonumber(value) or 35), 1, 100)
+            SaveConfig(false)
+            return true
+        end)
+        VMaxSliderBox("random min", randomMinState, 1, 100, "%d%%")
+
+        local randomMaxState = Iris.TableState(config, "random_accuracy_max", function(value)
+            config.random_accuracy_max = math.clamp(math.floor(tonumber(value) or 75), 1, 100)
+            SaveConfig(false)
+            return true
+        end)
+        VMaxSliderBox("random max", randomMaxState, 1, 100, "%d%%")
+
         local accuracyState = Iris.TableState(config, "accuracy", function(value)
             config.accuracy = math.clamp(math.floor(tonumber(value) or 75), 1, 100)
             SaveConfig(false)
             return true
         end)
         VMaxSliderBox("accuracy", accuracyState, 1, 100, "%d%%")
-
-        VMaxToggle("random accuracy", config, "random_accuracy_35_75", function()
-            if _G._417_resetAccRolls then _G._417_resetAccRolls() end
-        end)
-
-        local randomMinState, randomMaxState
-        randomMinState = Iris.TableState(config, "random_accuracy_min", function(value)
-            local v = math.clamp(math.floor(tonumber(value) or 35), 1, 100)
-            config.random_accuracy_min = v
-            if config.random_accuracy_max < v then
-                config.random_accuracy_max = v
-                if randomMaxState then randomMaxState:set(v) end
-            end
-            if _G._417_resetAccRolls then _G._417_resetAccRolls() end
-            SaveConfig(false)
-            return true
-        end)
-        VMaxSliderBox("random min", randomMinState, 1, 100, "%d%%")
-
-        randomMaxState = Iris.TableState(config, "random_accuracy_max", function(value)
-            local v = math.clamp(math.floor(tonumber(value) or 75), 1, 100)
-            config.random_accuracy_max = v
-            if config.random_accuracy_min > v then
-                config.random_accuracy_min = v
-                if randomMinState then randomMinState:set(v) end
-            end
-            if _G._417_resetAccRolls then _G._417_resetAccRolls() end
-            SaveConfig(false)
-            return true
-        end)
-        VMaxSliderBox("random max", randomMaxState, 1, 100, "%d%%")
 
         local curveState = Iris.State(config.curve_method or "camera")
         if not curveState.__vmaxBound then
@@ -7311,23 +4883,6 @@ function BuildVMaxUI()
             end
         Iris.End()
 
-        local aimTargetState = Iris.State(config.aim_targeting or "mouse")
-        if not aimTargetState.__vmaxBound then
-            aimTargetState.__vmaxBound = true
-            aimTargetState:onChange(function(value)
-                local name = tostring(value)
-                if name ~= "" then
-                    config.aim_targeting = name
-                    SaveConfig(false)
-                end
-            end)
-        end
-        Iris.Combo({ "target" }, { index = aimTargetState })
-            for _, name in ipairs(VMaxAimTargetOptions) do
-                Iris.Selectable({ name, name }, { index = aimTargetState })
-            end
-        Iris.End()
-
         VMaxToggle("anim fix", config, "animfix", function(value)
             if not value then
                 ParryProcessing = false
@@ -7340,144 +4895,26 @@ function BuildVMaxUI()
     Iris.Tab({ "v-apm" })
         Iris.SeparatorText({ "spam" })
         local cpsState = Iris.TableState(config, "spam_cps", function(value)
-            local n = tonumber(value)
-            if not n then return false end
-            spamCPS = math.clamp(math.floor(n + 0.5), 120, 2000)
+            spamCPS = math.clamp(math.floor((tonumber(value) or 480) + 0.5), 120, 2000)
             config.spam_cps = spamCPS
             resetPI()
             SaveConfig(false)
             return false
         end)
-        VMaxSliderBox("cps", cpsState, 120, 2000, "%d CPS")
-        local spamVerState = Iris.State(config.spam_ver or "true spam")
-        if not spamVerState.__vmaxBound then
-            spamVerState.__vmaxBound = true
-            spamVerState:onChange(function(value)
-                local name = tostring(value)
-                if name ~= "true spam" and name ~= "bursts" then return end
-                config.spam_ver = name
-                resetPI()
-                SaveConfig(false)
-            end)
-        end
-        Iris.Combo({ "ver" }, { index = spamVerState })
-            for _, name in ipairs({ "true spam", "bursts" }) do
-                Iris.Selectable({ name, name }, { index = spamVerState })
-            end
-        Iris.End()
-        VMaxToggle("sword legitimacy", config, "animfix", function(value)
-            if not value then
-                ParryProcessing = false
-                ParryCooldownActive = false
-                ParryLocked = false
-            end
-        end)
-        local clashCurveState = Iris.State(config.clash_dot and "dot" or "neutral")
-        if not clashCurveState.__vmaxBound then
-            clashCurveState.__vmaxBound = true
-            clashCurveState:onChange(function(value)
-                config.clash_dot = tostring(value) == "dot"
-                SaveConfig(false)
-            end)
-        end
-        Iris.Combo({ "curve" }, { index = clashCurveState })
-            for _, name in ipairs(VMaxClashCurveOptions) do
-                Iris.Selectable({ name, name }, { index = clashCurveState })
-            end
-        Iris.End()
-        VMaxToggle("mobile button", config, "show_spam", function(value)
+        VMaxSliderBox("spam cps", cpsState, 120, 2000, "%d CPS")
+        VMaxToggle("clash sword move", config, "clash_sword_jitter")
+        VMaxToggle("show spam button", config, "show_spam", function(value)
             MainFrame.Visible = value
         end)
-        VMaxKeybind("spam keybind", config.spam_keybind, function(newKey)
+        VMaxKeybind("manual spam keybind", config.spam_keybind, function(newKey)
             config.spam_keybind = newKey
             SaveConfig(false)
         end)
     Iris.End()
 
     Iris.Tab({ "spoof" })
-        Iris.SeparatorText({ "username" })
-        local usernameToggleState
-        usernameToggleState = VMaxSpoofToggle("your username", config, "username_spoofer", function(value)
-            if value then
-                local name = SanitizeUsername(config.username_spoof)
-                if name == "" then
-                    Notify("v-max xtreme red", "enter a username first.", 4)
-                    task.defer(function()
-                        if _G._417_gen ~= _configGen then return end
-                        if usernameToggleState then usernameToggleState:set(false) end
-                        config.username_spoofer = false
-                        SaveConfig(true)
-                    end)
-                    return
-                end
-                EnableUsernameSpoofer(name)
-            else
-                DisableUsernameSpoofer()
-            end
-        end)
-        local usernameInputToken = 0
-        VMaxSpoofInput("", "username", config, "username_spoof", function(value)
-            config.username_spoof = value
-            if not config.username_spoofer then return end
-            usernameInputToken = usernameInputToken + 1
-            local token = usernameInputToken
-            task.delay(0.35, function()
-                if _G._417_gen ~= _configGen then return end
-                if usernameInputToken ~= token or not config.username_spoofer then return end
-                local name = SanitizeUsername(config.username_spoof)
-                if name ~= "" then
-                    EnableUsernameSpoofer(name)
-                else
-                    DisableUsernameSpoofer()
-                    config.username_spoofer = false
-                    if usernameToggleState then usernameToggleState:set(false) end
-                    SaveConfig(true)
-                end
-            end)
-        end)
-
-        local othersUsernameToggleState
-        othersUsernameToggleState = VMaxSpoofToggle("others username", config, "others_username_spoofer", function(value)
-            if value then
-                local name = SanitizeUsername(config.others_username_spoof)
-                if name == "" then
-                    Notify("v-max xtreme red", "enter an others username first.", 4)
-                    task.defer(function()
-                        if _G._417_gen ~= _configGen then return end
-                        if othersUsernameToggleState then othersUsernameToggleState:set(false) end
-                        config.others_username_spoofer = false
-                        SaveConfig(true)
-                    end)
-                    return
-                end
-                EnableOthersUsernameSpoofer(name)
-            else
-                DisableOthersUsernameSpoofer()
-            end
-        end)
-        local othersUsernameInputToken = 0
-        VMaxSpoofInput("", "username", config, "others_username_spoof", function(value)
-            config.others_username_spoof = value
-            if not config.others_username_spoofer then return end
-            othersUsernameInputToken = othersUsernameInputToken + 1
-            local token = othersUsernameInputToken
-            task.delay(0.35, function()
-                if _G._417_gen ~= _configGen then return end
-                if othersUsernameInputToken ~= token or not config.others_username_spoofer then return end
-                local name = SanitizeUsername(config.others_username_spoof)
-                if name ~= "" then
-                    EnableOthersUsernameSpoofer(name)
-                else
-                    DisableOthersUsernameSpoofer()
-                    config.others_username_spoofer = false
-                    if othersUsernameToggleState then othersUsernameToggleState:set(false) end
-                    SaveConfig(true)
-                end
-            end)
-        end)
-
         Iris.SeparatorText({ "hat accessory" })
-        VMaxSpoofToggle("equip hat", config, "hat_spoofer", function(value)
+        VMaxToggle("equip hat accessory", config, "hat_spoofer", function(value)
             if value then
                 EnableHatSpoofer(config.hat_accessory_id, true)
             else
@@ -7485,32 +4922,30 @@ function BuildVMaxUI()
             end
         end)
         local hatIdToken = 0
-        VMaxSpoofInput("", "ID", config, "hat_accessory_id", function(value)
+        VMaxInput("hat accessory id", "Enter Accessory Asset ID...", config, "hat_accessory_id", function(value)
             config.hat_accessory_id = value
             if not config.hat_spoofer or value == "" then return end
             hatIdToken = hatIdToken + 1
             local token = hatIdToken
             task.delay(0.7, function()
-                if _G._417_gen ~= _configGen then return end
                 if hatIdToken == token and config.hat_spoofer and config.hat_accessory_id == value then
                     EnableHatSpoofer(value, true)
                 end
             end)
         end)
-        if Iris.Button({ "refresh" }).clicked() then
+        if Iris.Button({ "equip / refresh hat now" }).clicked() then
             if config.hat_accessory_id == "" then
-                Notify("v-max xtreme red", "enter a hat ID first.", 3)
+                Notify("Yarazen V Hybrid Evo", "Enter a Hat Accessory ID first.", 3)
             else
                 config.hat_spoofer = true
                 EnableHatSpoofer(config.hat_accessory_id, true)
-                SaveConfig(true)
+                SaveConfig(false)
             end
         end
-        if Iris.Button({ "debug" }).clicked() then
+        if Iris.Button({ "remove spoofed hats" }).clicked() then
             DisableHatSpoofer()
-            config.hat_spoofer = false
-            SaveConfig(true)
-            Notify("v-max xtreme red", "removed hats.", 3)
+            SaveConfig(false)
+            Notify("Yarazen V Hybrid Evo", "Removed spoofed hat accessories.", 3)
         end
 
         local function ParseAvatarInput(value)
@@ -7519,44 +4954,40 @@ function BuildVMaxUI()
             return digits and tonumber(digits) or nil
         end
         Iris.SeparatorText({ "avatar" })
-        VMaxSpoofToggle("your avatar", config, "avatar_spoofer", function(value)
+        VMaxToggle("avatar spoofer", config, "avatar_spoofer", function(value)
             if value then
                 local raw = tostring(config.avatar_id or ""):match("^%s*(.-)%s*$")
                 if raw ~= "" then
                     local id = ParseAvatarInput(raw)
                     if not id then
                         task.spawn(function()
-                            if _G._417_gen ~= _configGen then return end
                             local ok, resolved = pcall(function()
                                 return Players:GetUserIdFromNameAsync(raw)
                             end)
-                            if _G._417_gen ~= _configGen then return end
                             if ok and resolved then
                                 config.avatar_id = tostring(resolved)
-                                SaveConfig(true)
                                 EnableAvatarSpoofer(resolved)
                             else
-                                Notify("v-max xtreme red", "could not resolve avatar id/name", 4)
+                                Notify("Yarazen V Hybrid Evo", "Could not resolve avatar id/name", 4)
                             end
                         end)
                     else
                         EnableAvatarSpoofer(id)
                     end
                 else
-                    Notify("v-max xtreme red", "enter avatar id/name first", 5)
+                    Notify("Yarazen V Hybrid Evo", "Enter avatar id/name first", 5)
                 end
             else
                 DisableAvatarSpoofer()
             end
         end)
         local avatarInputToken = 0
-        VMaxSpoofInput("", "ID / username", config, "avatar_id", function(value)
+        VMaxInput("avatar id / name", "123456789 or username", config, "avatar_id", function(value)
             config.avatar_id = value
             if not config.avatar_spoofer or value == "" then return end
             avatarInputToken = avatarInputToken + 1
             local token = avatarInputToken
             task.delay(0.6, function()
-                if _G._417_gen ~= _configGen then return end
                 if avatarInputToken ~= token or not config.avatar_spoofer or config.avatar_id ~= value then return end
                 local id = ParseAvatarInput(value)
                 if id then
@@ -7566,66 +4997,9 @@ function BuildVMaxUI()
                     local ok, resolved = pcall(function()
                         return Players:GetUserIdFromNameAsync(raw)
                     end)
-                    if ok and resolved and avatarInputToken == token and _G._417_gen == _configGen then
+                    if ok and resolved and avatarInputToken == token then
                         config.avatar_id = tostring(resolved)
-                        SaveConfig(true)
                         EnableAvatarSpoofer(resolved)
-                    end
-                end
-            end)
-        end)
-
-        VMaxSpoofToggle("others avatar", config, "others_avatar_spoofer", function(value)
-            if value then
-                local raw = tostring(config.others_avatar_id or ""):match("^%s*(.-)%s*$")
-                if raw ~= "" then
-                    local id = ParseAvatarInput(raw)
-                    if not id then
-                        task.spawn(function()
-                            if _G._417_gen ~= _configGen then return end
-                            local ok, resolved = pcall(function()
-                                return Players:GetUserIdFromNameAsync(raw)
-                            end)
-                            if _G._417_gen ~= _configGen then return end
-                            if ok and resolved then
-                                config.others_avatar_id = tostring(resolved)
-                                SaveConfig(true)
-                                EnableOthersAvatarSpoofer(resolved)
-                            else
-                                Notify("v-max xtreme red", "could not resolve others avatar id/name", 4)
-                            end
-                        end)
-                    else
-                        EnableOthersAvatarSpoofer(id)
-                    end
-                else
-                    Notify("v-max xtreme red", "enter others avatar id/name first", 5)
-                end
-            else
-                DisableOthersAvatarSpoofer()
-            end
-        end)
-        local othersAvatarInputToken = 0
-        VMaxSpoofInput("", "ID / username", config, "others_avatar_id", function(value)
-            config.others_avatar_id = value
-            if not config.others_avatar_spoofer or value == "" then return end
-            othersAvatarInputToken = othersAvatarInputToken + 1
-            local token = othersAvatarInputToken
-            task.delay(0.6, function()
-                if _G._417_gen ~= _configGen then return end
-                if othersAvatarInputToken ~= token or not config.others_avatar_spoofer or config.others_avatar_id ~= value then return end
-                local id = ParseAvatarInput(value)
-                if id then
-                    EnableOthersAvatarSpoofer(id)
-                else
-                    local raw = tostring(value):match("^%s*(.-)%s*$")
-                    local ok, resolved = pcall(function()
-                        return Players:GetUserIdFromNameAsync(raw)
-                    end)
-                    if ok and resolved and othersAvatarInputToken == token and _G._417_gen == _configGen then
-                        config.others_avatar_id = tostring(resolved)
-                        SaveConfig(true)
-                        EnableOthersAvatarSpoofer(resolved)
                     end
                 end
             end)
@@ -7640,11 +5014,11 @@ function BuildVMaxUI()
                 if name == "" then return end
                 config.device_spoof = name
                 config.device_spoofer = name ~= "Off"
-                SaveConfig(true)
+                SaveConfig(false)
                 EnableDeviceSpoofer(name)
             end)
         end
-        Iris.Combo({ "device" }, { index = deviceProfileState })
+        Iris.Combo({ "profile device" }, { index = deviceProfileState })
             for _, name in ipairs({ "Off", "PC", "Phone", "Tablet", "Console" }) do
                 Iris.Selectable({ name, name }, { index = deviceProfileState })
             end
@@ -7652,13 +5026,13 @@ function BuildVMaxUI()
         if Iris.Button({ "set device & rejoin" }).clicked() then
             if EnableDeviceSpoofer(config.device_spoof) then
                 if config.device_spoof == "Off" then
-                    Notify("v-max xtreme red", "device spoof off. rejoin to restore your real device.", 5)
+                    Notify("Yarazen V Hybrid Evo", "Device spoof off. Rejoin to restore your real device.", 5)
                 else
-                    Notify("v-max xtreme red", "others will see " .. config.device_spoof .. ". rejoining now.", 4)
+                    Notify("Yarazen V Hybrid Evo", "Others will see " .. config.device_spoof .. ". Rejoining now.", 4)
                     task.delay(1.5, RejoinDeviceSpoofer)
                 end
             else
-                Notify("v-max xtreme red", "executor can't queue scripts, so the profile device won't change.", 5)
+                Notify("Yarazen V Hybrid Evo", "Executor can't queue scripts, so the profile device won't change.", 5)
             end
         end
 
@@ -7669,21 +5043,21 @@ function BuildVMaxUI()
                 local name = tostring(value)
                 if name == "" then return end
                 config.device_screen = name
-                SaveConfig(true)
+                SaveConfig(false)
                 SetDeviceScreen(name)
             end)
         end
-        Iris.Combo({ "screen" }, { index = deviceScreenState })
+        Iris.Combo({ "screen layout" }, { index = deviceScreenState })
             for _, name in ipairs({ "Off", "PC", "Phone", "Tablet", "Console" }) do
                 Iris.Selectable({ name, name }, { index = deviceScreenState })
             end
         Iris.End()
-        if Iris.Button({ "apply" }).clicked() then
+        if Iris.Button({ "apply screen" }).clicked() then
             SetDeviceScreen(config.device_screen)
             if config.device_screen == "Off" then
-                Notify("v-max xtreme red", "screen back to normal. rejoin to fully clear the mobile layout.", 5)
+                Notify("Yarazen V Hybrid Evo", "Screen back to normal. Rejoin to fully clear the mobile layout.", 5)
             else
-                Notify("v-max xtreme red", "your screen now acts like " .. config.device_screen .. ".", 4)
+                Notify("Yarazen V Hybrid Evo", "Your screen now acts like " .. config.device_screen .. ".", 4)
             end
         end
         local shownDevice = config.device_spoof ~= "Off" and config.device_spoof or "real"
@@ -7692,107 +5066,67 @@ function BuildVMaxUI()
         Iris.Text({ "profile needs a rejoin - screen is instant", true })
 
         Iris.SeparatorText({ "winstreak" })
-        VMaxSpoofToggle("winstreak spoofer", config, "winstreak_spoofer", function(value)
+        VMaxToggle("winstreak spoofer", config, "winstreak_spoofer", function(value)
             if value then
                 EnableWinstreakSpoofer()
             else
                 DisableWinstreakSpoofer()
             end
         end)
-        VMaxSpoofInput("", "1007", config, "spoof_winstreak", function(value)
+        VMaxInput("winstreak value", "1", config, "spoof_winstreak", function(value)
             if value == "" then
-                value = "1007"
+                value = "1"
             end
             config.spoof_winstreak = value
             if config.winstreak_spoofer then
                 pcall(UpdateWinstreakDisplay)
             end
         end, false)
-        if Iris.Button({ "debug" }).clicked() then
+        if Iris.Button({ "force refresh winstreak" }).clicked() then
             if config.winstreak_spoofer then
                 EnableWinstreakSpoofer()
-                Notify("v-max xtreme red", "winstreak display refreshed.", 3)
+                Notify("Yarazen V Hybrid Evo", "Winstreak display refreshed.", 3)
             else
-                Notify("v-max xtreme red", "enable winstreak spoofer first.", 3)
+                Notify("Yarazen V Hybrid Evo", "Enable winstreak spoofer first.", 3)
             end
         end
 
         Iris.SeparatorText({ "sword" })
-        VMaxSpoofToggle("sword changer", config, "sword_changer", function(value)
+        VMaxToggle("sword changer", config, "sword_changer", function(value)
             if value then
                 if config.sword_name ~= "" then
                     EnableSwordChanger(config.sword_name)
                 else
-                    Notify("v-max xtreme red", "enter a sword name first", 4)
+                    Notify("Yarazen V Hybrid Evo", "Enter a sword name first", 4)
                 end
             else
                 DisableSwordChanger()
             end
         end)
         local swordNameToken = 0
-        VMaxSpoofInput("", "Witch's Curse", config, "sword_name", function(value)
+        VMaxInput("sword name", "DualPrince...", config, "sword_name", function(value)
             config.sword_name = value
             if value == "" or not config.sword_changer then return end
             swordNameToken = swordNameToken + 1
             local token = swordNameToken
             task.delay(0.6, function()
-                if _G._417_gen ~= _configGen then return end
                 if swordNameToken == token and config.sword_changer and config.sword_name == value then
                     EnableSwordChanger(value)
                 end
             end)
         end, false)
-        if Iris.Button({ "debug" }).clicked() then
+        if Iris.Button({ "restore sword" }).clicked() then
             task.spawn(RestoreSwordPose)
-            Notify("v-max xtreme red", "sword position and animation restored.", 4)
-        end
-
-        Iris.SeparatorText({ "explosion" })
-        local explosionToggle
-        explosionToggle = VMaxSpoofToggle("explosion changer", config, "explosion_changer", function(value)
-            if value then
-                if config.explosion_name == "" then
-                    Notify("v-max xtreme red", "enter an explosion name first", 4)
-                    explosionToggle:set(false)
-                elseif not EnableExplosionChanger(config.explosion_name) then
-                    Notify("v-max xtreme red", "no explosion found with that name", 4)
-                    explosionToggle:set(false)
-                end
-            else
-                DisableExplosionChanger()
-            end
-        end)
-        local explosionNameToken = 0
-        VMaxSpoofInput("", "Red Moon Katana Explosion", config, "explosion_name", function(value)
-            config.explosion_name = value
-            if value == "" or not config.explosion_changer then return end
-            explosionNameToken = explosionNameToken + 1
-            local token = explosionNameToken
-            task.delay(0.6, function()
-                if _G._417_gen ~= _configGen then return end
-                if explosionNameToken == token and config.explosion_changer and config.explosion_name == value then
-                    EnableExplosionChanger(value)
-                end
-            end)
-        end, false)
-        if Iris.Button({ "debug" }).clicked() then
-            if explosionToggle then
-                explosionToggle:set(false)
-            else
-                DisableExplosionChanger()
-            end
-            config.explosion_changer = false
-            SaveConfig(true)
-            Notify("v-max xtreme red", "explosion restored.", 4)
+            Notify("Yarazen V Hybrid Evo", "Sword position and animation restored.", 4)
         end
 
         Iris.SeparatorText({ "cosmetics" })
-        VMaxSpoofToggle("headless", config.optim, "headless", function(_)
+        VMaxToggle("headless", config.optim, "headless", function(_)
             if LocalPlayer.Character then
                 UpdateKorbloxHeadless(LocalPlayer.Character)
             end
         end)
-        VMaxSpoofToggle("korblox", config.optim, "korblox", function(_)
+        VMaxToggle("korblox", config.optim, "korblox", function(_)
             if LocalPlayer.Character then
                 UpdateKorbloxHeadless(LocalPlayer.Character)
             end
@@ -7801,7 +5135,7 @@ function BuildVMaxUI()
 
     Iris.Tab({ "opti" })
         Iris.SeparatorText({ "performance" })
-        VMaxToggle("spike guard", config.optim, "antiLag")
+        VMaxToggle("anti-lag", config.optim, "antiLag")
         VMaxToggle("fps boost", config.optim, "fpsBoost", function(value)
             ApplyFPSBoost(value)
         end)
@@ -7814,17 +5148,17 @@ function BuildVMaxUI()
         end)
     Iris.End()
 
-    Iris.Tab({ "vis" })
+    Iris.Tab({ "misc." })
         Iris.SeparatorText({ "overlays" })
         VMaxToggle("ball speed", config, "show_ball_speed", function(value)
             SpeedFrame.Visible = value
             if not value then
-                for _, row in pairs(BallSpeedRows) do
-                    row.frame:Destroy()
-                end
-                table.clear(BallSpeedRows)
-                table.clear(BallSpeedPeaks)
+                ballStats.peak = 0
+                ballStats.current = 0
             end
+        end)
+        VMaxToggle("ping & cps tracker", config, "show_ping_cps", function(value)
+            StatsFrame.Visible = value
         end)
         VMaxToggle("ability esp", config, "ability_esp", function(value)
             if value then
@@ -7833,41 +5167,9 @@ function BuildVMaxUI()
                 AbilityESP_Disable()
             end
         end)
-    Iris.End()
 
-    Iris.Tab({ "blatant" })
-        Iris.SeparatorText({ "abilities" })
-        VMaxToggle("no thunder dash cd", config, "thunder_nocd", function(value)
-            _G._417_setThunderNoCD(value)
-        end)
-        Iris.SeparatorText({ "desync" })
-        VMaxToggle("immortality (indev)", config, "immortality", function(value)
-            if value then
-                _G._417_startImmortality()
-            else
-                _G._417_stopImmortality()
-            end
-        end)
-        local immortalModeLabel = (config.immortal_mode == "true") and "true orbit" or (config.immortal_mode or "circle")
-        local immortalModeState = Iris.State(immortalModeLabel)
-        if not immortalModeState.__vmaxBound then
-            immortalModeState.__vmaxBound = true
-            immortalModeState:onChange(function(value)
-                local name = tostring(value)
-                local mode = (name == "true orbit") and "true" or name
-                if mode ~= "circle" and mode ~= "triangle" and mode ~= "true" then return end
-                config.immortal_mode = mode
-                if _G._417_setImmortalMode then _G._417_setImmortalMode(mode) end
-                SaveConfig(false)
-            end)
-        end
-        Iris.Combo({ "pattern" }, { index = immortalModeState })
-            for _, name in ipairs({ "circle", "triangle", "true orbit" }) do
-                Iris.Selectable({ name, name }, { index = immortalModeState })
-            end
-        Iris.End()
         Iris.SeparatorText({ "peptide" })
-        VMaxToggle("peptide lag", config, "peptide_spam", function(value)
+        VMaxToggle("peptide spam", config, "peptide_spam", function(value)
             if not value then
                 local wasRunning = PeptideRunning
                 PeptideRunning = false
@@ -7877,10 +5179,7 @@ function BuildVMaxUI()
             end
             UpdatePeptideHUD(value)
         end)
-        VMaxToggle("mobile button", config, "show_lagger", function(value)
-            UpdatePeptideHUD(nil, value)
-        end)
-        VMaxKeybind("lag keybind", config.peptide_keybind, function(newKey)
+        VMaxKeybind("lagging keybind", config.peptide_keybind, function(newKey)
             config.peptide_keybind = newKey
             SaveConfig(false)
         end)
@@ -7891,42 +5190,20 @@ function BuildVMaxUI()
 end
 
 task.defer(function()
-    if _G._417_gen ~= _configGen then return end
-    SetAutoParry(config.auto_parry, false)
-    if config.thunder_nocd then _G._417_setThunderNoCD(true) end
-    if config.immortality then _G._417_startImmortality() end
+    if config.auto_parry then SetAutoParry(true, false) end
     if config.optim.noRender then StartNoRender() end
     if config.optim.fpsBoost then ApplyFPSBoost(true) end
     if config.show_ball_speed then SpeedFrame.Visible = true end
+    if config.show_ping_cps ~= false then StatsFrame.Visible = true end
     if config.winstreak_spoofer then EnableWinstreakSpoofer() end
-    if config.username_spoofer then
-        local name = SanitizeUsername(config.username_spoof)
-        if name ~= "" then
-            EnableUsernameSpoofer(name)
-        else
-            config.username_spoofer = false
-            SaveConfig(true)
-        end
-    end
-    if config.others_username_spoofer then
-        local name = SanitizeUsername(config.others_username_spoof)
-        if name ~= "" then
-            EnableOthersUsernameSpoofer(name)
-        else
-            config.others_username_spoofer = false
-            SaveConfig(true)
-        end
-    end
     task.spawn(function()
         task.wait(1)
-        if _G._417_gen ~= _configGen then return end
         EnableDeviceSpoofer(config.device_spoof)
     end)
     if config.device_screen ~= "Off" then
         task.spawn(function()
             task.wait(1)
             for _ = 1, 20 do
-                if _G._417_gen ~= _configGen then return end
                 if SetDeviceScreen(config.device_screen) then return end
                 task.wait(0.5)
             end
@@ -7935,20 +5212,11 @@ task.defer(function()
     if config.sword_changer and config.sword_name ~= "" then
         task.spawn(function()
             task.wait(0.8)
-            if _G._417_gen ~= _configGen then return end
             EnableSwordChanger(config.sword_name)
-        end)
-    end
-    if config.explosion_changer and config.explosion_name ~= "" then
-        task.spawn(function()
-            task.wait(0.8)
-            if _G._417_gen ~= _configGen then return end
-            EnableExplosionChanger(config.explosion_name)
         end)
     end
     if config.avatar_spoofer and config.avatar_id ~= "" then
         task.spawn(function()
-            if _G._417_gen ~= _configGen then return end
             local raw = tostring(config.avatar_id):match("^%s*(.-)%s*$")
             local digits = raw:match("^%d+$") or raw:match("users/(%d+)") or raw:match("[?&]id=(%d+)")
             local id = digits and tonumber(digits) or nil
@@ -7956,38 +5224,17 @@ task.defer(function()
                 local ok, resolved = pcall(function()
                     return Players:GetUserIdFromNameAsync(raw)
                 end)
-                if ok and resolved and _G._417_gen == _configGen then
+                if ok and resolved then
                     config.avatar_id = tostring(resolved)
-                    SaveConfig(true)
                     id = resolved
                 end
             end
             if id then EnableAvatarSpoofer(id) end
         end)
     end
-    if config.others_avatar_spoofer and config.others_avatar_id ~= "" then
-        task.spawn(function()
-            if _G._417_gen ~= _configGen then return end
-            local raw = tostring(config.others_avatar_id):match("^%s*(.-)%s*$")
-            local digits = raw:match("^%d+$") or raw:match("users/(%d+)") or raw:match("[?&]id=(%d+)")
-            local id = digits and tonumber(digits) or nil
-            if not id then
-                local ok, resolved = pcall(function()
-                    return Players:GetUserIdFromNameAsync(raw)
-                end)
-                if ok and resolved and _G._417_gen == _configGen then
-                    config.others_avatar_id = tostring(resolved)
-                    SaveConfig(true)
-                    id = resolved
-                end
-            end
-            if id then EnableOthersAvatarSpoofer(id) end
-        end)
-    end
     if config.hat_spoofer and config.hat_accessory_id ~= "" then
         task.spawn(function()
             task.wait(0.6)
-            if _G._417_gen ~= _configGen then return end
             EnableHatSpoofer(config.hat_accessory_id, false)
         end)
     end
@@ -8071,11 +5318,11 @@ spamActive = config.manual_spam or false
 resetPI()
 SetButtonActive(spamActive, StatusBtn, StatusLabel)
 StatusLabel.Text = spamActive and "SPAMMING" or "SPAM"
-MakeDraggable(MainFrame, CfgPos.saver("hud_spam_pos"), StatusBtn, ToggleSpam)
+MakeDraggable(MainFrame, nil, StatusBtn, ToggleSpam)
 
 task.spawn(function()
     task.wait(1.2)
-    Notify("v-max xtreme red", "v-max xtreme red edition active.", 8)
+    Notify("Yarazen V Hybrid Evo", "Yarazen V Hybrid Evo Active.", 8)
 end)
 
 local function VMaxApplyViewportLayout()
@@ -8137,7 +5384,7 @@ if VMaxIsTouch then
         local btn = Instance.new("TextButton")
         btn.Name = "VMaxMenuButton"
         btn.Size = UDim2.fromOffset(60, 60)
-        btn.Position = CfgPos.decUDim2(config.hud_mobile_pos, UDim2.new(1, -76, 0, 94))
+        btn.Position = UDim2.new(1, -76, 0, 94)
         btn.BackgroundColor3 = VANTA_CARD
         btn.BackgroundTransparency = 0.08
         btn.BorderSizePixel = 0
@@ -8158,7 +5405,7 @@ if VMaxIsTouch then
         stroke.Transparency = 0.15
         stroke.Parent = btn
 
-        MakeDraggable(btn, CfgPos.saver("hud_mobile_pos"), nil, function()
+        MakeDraggable(btn, nil, nil, function()
             local widget = _G._417_windowWidget
             if widget and widget.state and widget.state.isOpened then
                 widget.state.isOpened:set(not widget.state.isOpened:get())
