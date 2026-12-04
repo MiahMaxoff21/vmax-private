@@ -1,7 +1,11 @@
 _G._417_gen = (_G._417_gen or 0) + 1
 local _configGen = _G._417_gen
+pcall(function()
+    if _G._417_setContinuityNoCD then _G._417_setContinuityNoCD(false) end
+end)
+_G._417_setContinuityNoCD = nil
 _G._417_conns = _G._417_conns or {}
-local function VMaxTrack(conn)
+local function GrimeraTrack(conn)
     if conn ~= nil then
         local list = _G._417_conns
         if #list >= 256 then
@@ -21,7 +25,7 @@ local function VMaxTrack(conn)
     return conn
 end
 
-local function VMaxStopIrisCycles(keepInternal)
+local function GrimeraStopIrisCycles(keepInternal)
     if type(getconnections) ~= "function" then
         return 0
     end
@@ -95,6 +99,31 @@ if _G.primas then
         end
     end)
     pcall(function()
+        local clouds = _G._417_noRenderClouds
+        if type(clouds) == "table" then
+            for _, entry in ipairs(clouds) do
+                local inst, parent = entry.inst, entry.parent
+                if inst and parent then
+                    pcall(function()
+                        if inst.Parent == nil then inst.Parent = parent end
+                    end)
+                end
+            end
+            _G._417_noRenderClouds = nil
+        end
+    end)
+    pcall(function()
+        -- Older no-render builds muted the music SoundGroups. Put the base
+        -- volumes back so music is never stuck silent after a reload.
+        local groups = _G._417_musicBaseVolumes
+        if type(groups) == "table" then
+            for group, volume in pairs(groups) do
+                pcall(function() group.Volume = volume end)
+            end
+            _G._417_musicBaseVolumes = nil
+        end
+    end)
+    pcall(function()
         if _G._417_input_conn then _G._417_input_conn:Disconnect() end
     end)
     pcall(function()
@@ -117,7 +146,12 @@ if _G.primas then
         if _G._417_shutdown then _G._417_shutdown() end
     end)
     pcall(function()
-        VMaxStopIrisCycles(nil)
+        if _G._417_setWindCloakNoCD then _G._417_setWindCloakNoCD(false) end
+        if _G._417_setShadowStepNoCD then _G._417_setShadowStepNoCD(false) end
+        if _G._417_setNinjaDashNoCD then _G._417_setNinjaDashNoCD(false) end
+    end)
+    pcall(function()
+        GrimeraStopIrisCycles(nil)
     end)
     pcall(function()
         local tracks = _G._417_animTracks
@@ -143,10 +177,10 @@ if _G.primas then
         for _, parent in ipairs(parents) do
             if parent then
                 for _, child in ipairs(parent:GetChildren()) do
-                    if child.Name == "Iris_Root" or child.Name == "VMax_Notifications" or child.Name == "Iris_Window"
-                        or child.Name == "VMax_Error" or child.Name == "VMax_KeySystem"
-                        or child.Name == "VMax_spam_btn" or child.Name == "VMax_ball_speed"
-                        or child.Name == "VMax_peptide_hud" or child.Name == "VMax_mobile_toggle" then
+                    if child.Name == "Iris_Root" or child.Name == "Grimera_Notifications" or child.Name == "Iris_Window"
+                        or child.Name == "Grimera_Error" or child.Name == "Grimera_KeySystem"
+                        or child.Name == "Grimera_spam_btn" or child.Name == "Grimera_ball_speed"
+                        or child.Name == "Grimera_peptide_hud" or child.Name == "Grimera_mobile_toggle" then
                         child:Destroy()
                     end
                 end
@@ -155,7 +189,7 @@ if _G.primas then
     end)
     pcall(function()
         for _, d in ipairs(workspace:GetDescendants()) do
-            if d.Name == "VMax_AbilityESP" then
+            if d.Name == "Grimera_AbilityESP" then
                 d:Destroy()
             end
         end
@@ -165,6 +199,9 @@ if _G.primas then
     _G._417_uiRoot = nil
     _G._417_irisInternal = nil
     _G._417_shutdown = nil
+    _G._417_setWindCloakNoCD = nil
+    _G._417_setShadowStepNoCD = nil
+    _G._417_setNinjaDashNoCD = nil
     _G._417_input_conn = nil
     _G.primas = nil
 end
@@ -177,14 +214,14 @@ local function RegisterCleanup(fn)
     end
 end
 
-local VMAX_STALE_UI_NAMES = {
-    VMax_Notifications = true,
-    VMax_spam_btn = true,
-    VMax_ball_speed = true,
-    VMax_peptide_hud = true,
+local GRIMERA_STALE_UI_NAMES = {
+    Grimera_Notifications = true,
+    Grimera_spam_btn = true,
+    Grimera_ball_speed = true,
+    Grimera_peptide_hud = true,
 }
 
-local function VMaxUiParents()
+local function GrimeraUiParents()
     local list = {}
     local seen = {}
     local function add(parent)
@@ -203,19 +240,19 @@ local function VMaxUiParents()
     return list
 end
 
-local function VMaxSweepStaleUi(gen)
+local function GrimeraSweepStaleUi(gen)
     local keepInternal = _G._417_irisInternal
     if keepInternal ~= nil then
-        pcall(VMaxStopIrisCycles, keepInternal)
+        pcall(GrimeraStopIrisCycles, keepInternal)
     end
-    for _, parent in ipairs(VMaxUiParents()) do
+    for _, parent in ipairs(GrimeraUiParents()) do
         for _, child in ipairs(parent:GetChildren()) do
             if child.Name == "Iris_Root" then
-                if child:GetAttribute("VMaxOwner") ~= gen then
+                if child:GetAttribute("GrimeraOwner") ~= gen then
                     pcall(function() child:Destroy() end)
                 end
-            elseif VMAX_STALE_UI_NAMES[child.Name] then
-                if child:GetAttribute("VMaxGen") ~= gen then
+            elseif GRIMERA_STALE_UI_NAMES[child.Name] then
+                if child:GetAttribute("GrimeraGen") ~= gen then
                     pcall(function() child:Destroy() end)
                 end
             end
@@ -223,32 +260,32 @@ local function VMaxSweepStaleUi(gen)
     end
 end
 
-local function VMaxWatchStrayUi(gen)
+local function GrimeraWatchStrayUi(gen)
     local function watch(parent)
-        VMaxTrack(parent.ChildAdded:Connect(function(child)
+        GrimeraTrack(parent.ChildAdded:Connect(function(child)
             if _G._417_gen ~= gen then return end
             if child.Name == "Iris_Root" then
                 task.defer(function()
                     if _G._417_gen ~= gen then return end
-                    if child.Parent and child:GetAttribute("VMaxOwner") ~= gen then
+                    if child.Parent and child:GetAttribute("GrimeraOwner") ~= gen then
                         local keepInternal = _G._417_irisInternal
                         if keepInternal ~= nil then
-                            pcall(VMaxStopIrisCycles, keepInternal)
+                            pcall(GrimeraStopIrisCycles, keepInternal)
                         end
                         pcall(function() child:Destroy() end)
                     end
                 end)
-            elseif VMAX_STALE_UI_NAMES[child.Name] then
+            elseif GRIMERA_STALE_UI_NAMES[child.Name] then
                 task.defer(function()
                     if _G._417_gen ~= gen then return end
-                    if child.Parent and child:GetAttribute("VMaxGen") ~= gen then
+                    if child.Parent and child:GetAttribute("GrimeraGen") ~= gen then
                         pcall(function() child:Destroy() end)
                     end
                 end)
             end
         end))
     end
-    for _, parent in ipairs(VMaxUiParents()) do watch(parent) end
+    for _, parent in ipairs(GrimeraUiParents()) do watch(parent) end
 end
 
 do
@@ -292,7 +329,7 @@ do
     local userInputService = game:GetService("UserInputService")
     local teleportService = game:GetService("TeleportService")
 
-    local DEVICE_FILE = "VMax_Device_" .. tostring(game.GameId) .. ".txt"
+    local DEVICE_FILE = "Grimera_Device_" .. tostring(game.GameId) .. ".txt"
     local DEVICE_LABELS = { PC = "PC", Phone = "Mobile", Tablet = "Tablet", Console = "Console" }
     local DEVICE_VALUES = { Off = true, PC = true, Phone = true, Tablet = true, Console = true }
     local REPORT_SOURCES = { "PlayerProfileController", "AnalyticsController" }
@@ -595,7 +632,7 @@ repeat task.wait() until game:IsLoaded()
 
 cloneref = cloneref or function(x) return x end
 
-local BallsFolder, AliveFolder, RuntimeFolder, ReplicatedStorage, UserInputService, RunService, Players, Debris, Stats, TweenService, Lighting, InsertService, LocalPlayer, PeptideRunning, config, SaveConfig, CfgPos, VANTA_BG, VANTA_CARD, PURE_WHITE, RED_GLOW, RED_SOFT, MUTED_WHITE, ApplyVantaShimmer, StepVisualAnimations, cachedTrainingBalls, isInLobby, is_player_alive_and_in_alive, hasBallAnywhere, VMaxDiag, irisOk, Iris, Notify, VMaxApplyIrisBackground, VMaxIsTouch
+local BallsFolder, AliveFolder, RuntimeFolder, ReplicatedStorage, UserInputService, RunService, Players, Debris, Stats, TweenService, Lighting, InsertService, LocalPlayer, PeptideRunning, config, SaveConfig, CfgPos, VANTA_BG, VANTA_CARD, PURE_WHITE, RED_GLOW, RED_SOFT, MUTED_WHITE, ApplyVantaShimmer, StepVisualAnimations, cachedTrainingBalls, isInLobby, is_player_alive_and_in_alive, hasBallAnywhere, GrimeraDiag, irisOk, Iris, Notify, GrimeraApplyIrisBackground, GrimeraIsTouch
 do
 BallsFolder = workspace:WaitForChild("Balls")
 AliveFolder = workspace:WaitForChild("Alive")
@@ -629,7 +666,7 @@ do
         peptideAnim = (LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()):WaitForChild("Humanoid"):WaitForChild("Animator") 
     end
     updatePeptideAnim() 
-    VMaxTrack(LocalPlayer.CharacterAdded:Connect(updatePeptideAnim))
+    GrimeraTrack(LocalPlayer.CharacterAdded:Connect(updatePeptideAnim))
 
     for i = 1, 2 do 
         task.spawn(function()
@@ -686,6 +723,8 @@ config = {
     peptide_spam = false,
     peptide_keybind = "G",
     thunder_nocd = false,
+    dash_nocd = false,
+    super_jump_nocd = false,
     immortality = false,
     immortal_mode = "triangle",
     optim = {
@@ -736,7 +775,7 @@ function CfgPos.saver(key)
     end
 end
 
-local CONFIG_FILE = "vmax_config.json"
+local CONFIG_FILE = "grimera_config.json"
 local _loadingConfig = true
 local _saveQueued = false
 
@@ -800,6 +839,8 @@ SaveConfig = function(immediate)
                 peptide_spam = config.peptide_spam,
                 peptide_keybind = config.peptide_keybind,
                 thunder_nocd = config.thunder_nocd,
+                dash_nocd = config.dash_nocd,
+                super_jump_nocd = config.super_jump_nocd,
                 immortality = config.immortality,
                 immortal_mode = config.immortal_mode,
                 window_size = config.window_size,
@@ -909,6 +950,8 @@ pcall(function()
             if data.peptide_spam ~= nil then config.peptide_spam = data.peptide_spam end
             if data.peptide_keybind then config.peptide_keybind = tostring(data.peptide_keybind) end
             if data.thunder_nocd ~= nil then config.thunder_nocd = data.thunder_nocd end
+            if data.dash_nocd ~= nil then config.dash_nocd = data.dash_nocd end
+            if data.super_jump_nocd ~= nil then config.super_jump_nocd = data.super_jump_nocd end
             if data.immortality ~= nil then config.immortality = data.immortality end
             if data.immortal_mode ~= nil then
                 local mode = tostring(data.immortal_mode)
@@ -930,6 +973,13 @@ end)
 _loadingConfig = false
 -- rewrite once so older configs pick up every current key
 SaveConfig(true)
+
+_G._417_setConfig = function(key, value)
+    if type(key) ~= "string" or config[key] == nil then return false end
+    config[key] = value
+    SaveConfig(true)
+    return true
+end
 
 do
     local Thunder = {
@@ -1012,6 +1062,175 @@ do
         end)
     end
 
+    do
+        local AbilityNoCD = {
+            dash = { name = "Dash", enabled = false, module = nil, original = nil, token = 0 },
+            super_jump = { name = "Super Jump", enabled = false, module = nil, original = nil, token = 0 },
+            hotbarConn = nil,
+            nextHotbarCheck = 0,
+            nextModuleCheck = 0,
+        }
+        _G._417_abilityNoCD = AbilityNoCD
+        local abilityStates = {
+            AbilityNoCD.dash,
+            AbilityNoCD.super_jump,
+        }
+
+        local function findAbilityModule(name)
+            local shared = ReplicatedStorage:FindFirstChild("Shared")
+            local abilities = shared and shared:FindFirstChild("Abilities")
+            local mod = abilities and abilities:FindFirstChild(name)
+            if not mod then
+                local direct = ReplicatedStorage:FindFirstChild("Abilities")
+                mod = direct and direct:FindFirstChild(name)
+            end
+            if not mod then return nil end
+            local ok, required = pcall(require, mod)
+            if ok and type(required) == "table" then return required end
+            return nil
+        end
+
+        local function restoreAbility(state)
+            local module = state.module
+            local original = state.original
+            if module and original then
+                pcall(function()
+                    module.cooldown = original.cooldown
+                    module.cooldownReductionPerUpgrade = original.cooldownReductionPerUpgrade
+                end)
+            end
+            state.module = nil
+            state.original = nil
+        end
+
+        local function applyAbility(state)
+            local module = state.module or findAbilityModule(state.name)
+            if not module then return false end
+            state.module = module
+            if not state.original then
+                state.original = {
+                    cooldown = rawget(module, "cooldown"),
+                    cooldownReductionPerUpgrade = rawget(module, "cooldownReductionPerUpgrade"),
+                }
+            end
+            module.cooldown = 0
+            module.cooldownReductionPerUpgrade = 0
+            return true
+        end
+
+        local function anyNoCDEnabled()
+            for _, state in ipairs(abilityStates) do
+                if state.enabled then return true end
+            end
+            return false
+        end
+
+        local function equippedMatches(state)
+            if not state.enabled then return false end
+            if LocalPlayer:GetAttribute("CurrentlyEquippedAbility") == state.name then return true end
+            local char = LocalPlayer.Character
+            return char ~= nil and char:GetAttribute("Ability") == state.name
+        end
+
+        local function forceHotbarReady()
+            local playerGui = LocalPlayer:FindFirstChild("PlayerGui")
+            local hotbar = playerGui and playerGui:FindFirstChild("Hotbar")
+            local ability = hotbar and hotbar:FindFirstChild("Ability")
+            if not ability then return end
+            local equipped = false
+            for _, state in ipairs(abilityStates) do
+                if equippedMatches(state) then
+                    equipped = true
+                    break
+                end
+            end
+            if not equipped then return end
+            local red = ability:FindFirstChild("Red")
+            if red and red:IsA("GuiObject") and red.Visible then
+                red.Visible = false
+            end
+            local gradient = ability:FindFirstChild("UIGradient")
+            if gradient and gradient:IsA("UIGradient") and gradient.Offset.Y < 0.5 then
+                gradient.Offset = Vector2.new(gradient.Offset.X, 0.5)
+            end
+        end
+
+        local function refreshAbility(state)
+            if not state.enabled then return end
+            local module = findAbilityModule(state.name)
+            if not module then return end
+            if module ~= state.module then
+                state.module = nil
+                state.original = nil
+                applyAbility(state)
+                return
+            end
+            if rawget(module, "cooldown") ~= 0 then
+                module.cooldown = 0
+            end
+            if rawget(module, "cooldownReductionPerUpgrade") ~= 0 then
+                module.cooldownReductionPerUpgrade = 0
+            end
+        end
+
+        local function ensureHotbarWatcher()
+            if AbilityNoCD.hotbarConn then return end
+            AbilityNoCD.hotbarConn = RunService.Heartbeat:Connect(function()
+                if not anyNoCDEnabled() then return end
+                local now = os.clock()
+                if now >= AbilityNoCD.nextModuleCheck then
+                    AbilityNoCD.nextModuleCheck = now + 1
+                    for _, state in ipairs(abilityStates) do
+                        refreshAbility(state)
+                    end
+                end
+                if now < AbilityNoCD.nextHotbarCheck then return end
+                AbilityNoCD.nextHotbarCheck = now + 0.1
+                forceHotbarReady()
+            end)
+        end
+
+        local function stopHotbarWatcher()
+            if AbilityNoCD.hotbarConn then
+                AbilityNoCD.hotbarConn:Disconnect()
+                AbilityNoCD.hotbarConn = nil
+            end
+        end
+
+        local function setAbilityNoCD(state, enabled)
+            state.enabled = enabled and true or false
+            state.token = state.token + 1
+            if not state.enabled then
+                restoreAbility(state)
+                if not anyNoCDEnabled() then
+                    stopHotbarWatcher()
+                end
+                return
+            end
+            local token = state.token
+            if applyAbility(state) then
+                ensureHotbarWatcher()
+                return
+            end
+            task.spawn(function()
+                while state.enabled and state.token == token and not state.module do
+                    if applyAbility(state) then break end
+                    task.wait(0.5)
+                end
+                if state.enabled then
+                    ensureHotbarWatcher()
+                end
+            end)
+        end
+
+        _G._417_setDashNoCD = function(enabled)
+            setAbilityNoCD(AbilityNoCD.dash, enabled)
+        end
+        _G._417_setSuperJumpNoCD = function(enabled)
+            setAbilityNoCD(AbilityNoCD.super_jump, enabled)
+        end
+    end
+
     pcall(function()
         if _G._417_stopImmortality then _G._417_stopImmortality() end
     end)
@@ -1046,10 +1265,10 @@ do
     local function getAnchor()
         local anchor = Immortal.anchor
         if anchor and anchor.Parent then return anchor end
-        anchor = workspace:FindFirstChild("VMax_CamAnchor")
+        anchor = workspace:FindFirstChild("Grimera_CamAnchor")
         if not anchor then
             anchor = Instance.new("Part")
-            anchor.Name = "VMax_CamAnchor"
+            anchor.Name = "Grimera_CamAnchor"
             anchor.Size = Vector3.new(0.1, 0.1, 0.1)
             anchor.Transparency = 1
             anchor.CanCollide = false
@@ -1091,7 +1310,7 @@ do
 
     local function clearStaleAnchor()
         local cam = workspace.CurrentCamera
-        local oldAnchor = workspace:FindFirstChild("VMax_CamAnchor")
+        local oldAnchor = workspace:FindFirstChild("Grimera_CamAnchor")
         if oldAnchor then
             if cam and cam.CameraSubject == oldAnchor then
                 local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
@@ -1336,7 +1555,7 @@ do
         clearStaleAnchor()
         getAnchor()
         if not Immortal.conn then
-            Immortal.conn = VMaxTrack(RunService.Heartbeat:Connect(immortalTick))
+            Immortal.conn = GrimeraTrack(RunService.Heartbeat:Connect(immortalTick))
         end
     end
 
@@ -1372,7 +1591,7 @@ do
         CircleState.desyncCF = nil
     end
 
-    VMaxTrack(RunService.PreSimulation:Connect(function()
+    GrimeraTrack(RunService.PreSimulation:Connect(function()
         if Immortal.enabled and spamActive then openParryWindow() end
     end))
 
@@ -1380,7 +1599,7 @@ do
         local remotes = ReplicatedStorage:FindFirstChild("Remotes")
         local parrySuccess = remotes and remotes:FindFirstChild("ParrySuccess")
         if parrySuccess then
-            VMaxTrack(parrySuccess.OnClientEvent:Connect(function()
+            GrimeraTrack(parrySuccess.OnClientEvent:Connect(function()
                 if Immortal.enabled and os.clock() < Immortal.parryUntil then
                     Immortal.parryUntil = os.clock() + 0.05
                 end
@@ -1388,7 +1607,7 @@ do
         end
     end)
 
-    VMaxTrack(LocalPlayer.CharacterAdded:Connect(function()
+    GrimeraTrack(LocalPlayer.CharacterAdded:Connect(function()
         Immortal.busy = false
         Immortal.anchorReady = false
         Immortal.parryUntil = 0
@@ -1407,6 +1626,12 @@ do
 
     if config.thunder_nocd then
         _G._417_setThunderNoCD(true)
+    end
+    if config.dash_nocd then
+        _G._417_setDashNoCD(true)
+    end
+    if config.super_jump_nocd then
+        _G._417_setSuperJumpNoCD(true)
     end
     if config.immortality then
         _G._417_startImmortality()
@@ -1474,10 +1699,10 @@ pcall(function()
 end)
 
 cachedTrainingBalls = workspace:FindFirstChild("TrainingBalls")
-VMaxTrack(workspace.ChildAdded:Connect(function(child)
+GrimeraTrack(workspace.ChildAdded:Connect(function(child)
     if child.Name == "TrainingBalls" then cachedTrainingBalls = child end
 end))
-VMaxTrack(workspace.ChildRemoved:Connect(function(child)
+GrimeraTrack(workspace.ChildRemoved:Connect(function(child)
     if child == cachedTrainingBalls then cachedTrainingBalls = workspace:FindFirstChild("TrainingBalls") end
 end))
 
@@ -1533,15 +1758,15 @@ hasBallAnywhere = function()
 end
 
 
-VMaxDiag = { shown = false, buildBroken = false }
+GrimeraDiag = { shown = false, buildBroken = false }
 
-function VMaxDiag.fatal(message)
-    warn("[V-Max] " .. tostring(message))
-    if VMaxDiag.shown then return end
-    VMaxDiag.shown = true
+function GrimeraDiag.fatal(message)
+    warn("[grimera] " .. tostring(message))
+    if GrimeraDiag.shown then return end
+    GrimeraDiag.shown = true
     pcall(function()
         local gui = Instance.new("ScreenGui")
-        gui.Name = "VMax_Error"
+        gui.Name = "Grimera_Error"
         gui.ResetOnSpawn = false
         gui.IgnoreGuiInset = true
         gui.DisplayOrder = 5000
@@ -1582,7 +1807,7 @@ function VMaxDiag.fatal(message)
         title.TextColor3 = PURE_WHITE
         title.TextXAlignment = Enum.TextXAlignment.Left
         title.LayoutOrder = 1
-        title.Text = "v-max xtreme red - load error"
+        title.Text = "grimera - load error"
         title.Parent = frame
 
         local body = Instance.new("TextLabel")
@@ -1600,7 +1825,7 @@ function VMaxDiag.fatal(message)
     end)
 end
 
-local function VMaxLoadIris()
+local function GrimeraLoadIris()
     local IRIS_VERSION = "v2.5.1"
     local IRIS_MODULES = {
         "Types", "PubTypes", "WidgetTypes", "config", "Internal", "API", "init",
@@ -1620,7 +1845,7 @@ local function VMaxLoadIris()
         error("this executor has no loadstring, which Iris needs", 0)
     end
 
-    print("[V-Max] downloading Iris " .. IRIS_VERSION .. " (" .. #IRIS_MODULES .. " modules)")
+    print("[grimera] downloading Iris " .. IRIS_VERSION .. " (" .. #IRIS_MODULES .. " modules)")
 
     local sources = {}
     local remaining = #IRIS_MODULES
@@ -1660,7 +1885,7 @@ local function VMaxLoadIris()
     if #missing > 0 then
         error("could not download Iris from any mirror (" .. table.concat(missing, ", ") .. ")", 0)
     end
-    print("[V-Max] Iris downloaded, compiling")
+    print("[grimera] Iris downloaded, compiling")
 
     local function ResolvePath(fromPath, chain)
         local dir = fromPath:match("^(.*)/[^/]+$") or ""
@@ -1680,7 +1905,7 @@ local function VMaxLoadIris()
 
     local cache = {}
 
-    local function VMaxReplaceAll(text, needle, replacement)
+    local function GrimeraReplaceAll(text, needle, replacement)
         local parts = {}
         local pos = 1
         while true do
@@ -1696,13 +1921,13 @@ local function VMaxLoadIris()
         return table.concat(parts)
     end
 
-    local function VMaxPatchTouch(source, varName)
+    local function GrimeraPatchTouch(source, varName)
         local pattern = varName .. ".UserInputType == Enum.UserInputType.MouseButton1"
-        return VMaxReplaceAll(source, pattern,
+        return GrimeraReplaceAll(source, pattern,
             "(" .. pattern .. " or " .. varName .. ".UserInputType == Enum.UserInputType.Touch)")
     end
 
-    local function VMaxPatchTouchMouse(source)
+    local function GrimeraPatchTouchMouse(source)
         local marker = "function widgets.getMouseLocation()"
         local startIdx = source:find(marker, 1, true)
         if not startIdx then
@@ -1714,35 +1939,35 @@ local function VMaxLoadIris()
         end
         local replacement = table.concat({
             "function widgets.getMouseLocation()",
-            "        if widgets.VMaxTouchPosition then",
-            "            return widgets.VMaxTouchPosition - widgets.MouseOffset",
+            "        if widgets.GrimeraTouchPosition then",
+            "            return widgets.GrimeraTouchPosition - widgets.MouseOffset",
             "        end",
             "        return widgets.UserInputService:GetMouseLocation() - widgets.MouseOffset",
             "    end",
             "",
-            "    widgets.VMaxTouchPosition = nil",
-            "    widgets.VMaxTouchActive = false",
+            "    widgets.GrimeraTouchPosition = nil",
+            "    widgets.GrimeraTouchActive = false",
             "    widgets.UserInputService.InputBegan:Connect(function(input)",
             "        if input.UserInputType == Enum.UserInputType.Touch then",
-            "            widgets.VMaxTouchActive = true",
-            "            widgets.VMaxTouchPosition = Vector2.new(input.Position.X, input.Position.Y)",
-            "        elseif (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.MouseMovement) and not widgets.VMaxTouchActive then",
-            "            widgets.VMaxTouchPosition = nil",
+            "            widgets.GrimeraTouchActive = true",
+            "            widgets.GrimeraTouchPosition = Vector2.new(input.Position.X, input.Position.Y)",
+            "        elseif (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.MouseMovement) and not widgets.GrimeraTouchActive then",
+            "            widgets.GrimeraTouchPosition = nil",
             "        end",
             "    end)",
             "    widgets.UserInputService.InputChanged:Connect(function(input)",
             "        if input.UserInputType == Enum.UserInputType.Touch then",
-            "            widgets.VMaxTouchPosition = Vector2.new(input.Position.X, input.Position.Y)",
-            "        elseif input.UserInputType == Enum.UserInputType.MouseMovement and not widgets.VMaxTouchActive then",
-            "            widgets.VMaxTouchPosition = nil",
+            "            widgets.GrimeraTouchPosition = Vector2.new(input.Position.X, input.Position.Y)",
+            "        elseif input.UserInputType == Enum.UserInputType.MouseMovement and not widgets.GrimeraTouchActive then",
+            "            widgets.GrimeraTouchPosition = nil",
             "        end",
             "    end)",
             "    widgets.UserInputService.InputEnded:Connect(function(input)",
             "        if input.UserInputType == Enum.UserInputType.Touch then",
-            "            widgets.VMaxTouchActive = false",
-            "            widgets.VMaxTouchPosition = nil",
-            "        elseif input.UserInputType == Enum.UserInputType.MouseButton1 and not widgets.VMaxTouchActive then",
-            "            widgets.VMaxTouchPosition = nil",
+            "            widgets.GrimeraTouchActive = false",
+            "            widgets.GrimeraTouchPosition = nil",
+            "        elseif input.UserInputType == Enum.UserInputType.MouseButton1 and not widgets.GrimeraTouchActive then",
+            "            widgets.GrimeraTouchPosition = nil",
             "        end",
             "    end)",
         }, "\n")
@@ -1753,13 +1978,13 @@ local function VMaxLoadIris()
             local downMarker = "local position = Vector2.new(x, y) - widgets.MouseOffset"
             local downIdx = source:find(downMarker, downStart, true)
             if downIdx then
-                source = source:sub(1, downIdx - 1) .. downMarker .. "\n            widgets.VMaxTouchPosition = Vector2.new(x, y)" .. source:sub(downIdx + #downMarker)
+                source = source:sub(1, downIdx - 1) .. downMarker .. "\n            widgets.GrimeraTouchPosition = Vector2.new(x, y)" .. source:sub(downIdx + #downMarker)
             end
         end
         return source
     end
 
-    local function VMaxPatchSliderTouch(source)
+    local function GrimeraPatchSliderTouch(source)
         local target = table.concat({
             "        widgets.registerEvent(\"InputChanged\", function()",
             "            if not Iris._started then",
@@ -1771,7 +1996,7 @@ local function VMaxLoadIris()
         local replacement = table.concat({
             "        widgets.registerEvent(\"InputChanged\", function(inputObject)",
             "            if inputObject and inputObject.UserInputType == Enum.UserInputType.Touch then",
-            "                widgets.VMaxTouchPosition = Vector2.new(inputObject.Position.X, inputObject.Position.Y)",
+            "                widgets.GrimeraTouchPosition = Vector2.new(inputObject.Position.X, inputObject.Position.Y)",
             "            end",
             "            if not Iris._started then",
             "                return",
@@ -1779,10 +2004,10 @@ local function VMaxLoadIris()
             "            updateActiveSlider()",
             "        end)",
         }, "\n")
-        return VMaxReplaceAll(source, target, replacement)
+        return GrimeraReplaceAll(source, target, replacement)
     end
 
-    local function VMaxPatchWindowBounds(source)
+    local function GrimeraPatchWindowBounds(source)
         local marker = "local function fitPositionToWindowBounds("
         local startIdx = source:find(marker, 1, true)
         if not startIdx then
@@ -1830,40 +2055,40 @@ local function VMaxLoadIris()
             source = "return function() return function() end end"
         end
         if not source then
-            error("V-Max: missing Iris module " .. tostring(path), 0)
+            error("grimera: missing Iris module " .. tostring(path), 0)
         end
 
         if modulePath == "widgets/init" then
-            local ok, patched = pcall(VMaxPatchTouch, source, "input")
+            local ok, patched = pcall(GrimeraPatchTouch, source, "input")
             if ok and type(patched) == "string" then
                 source = patched
             end
-            local ok2, sharp = pcall(VMaxReplaceAll, source,
+            local ok2, sharp = pcall(GrimeraReplaceAll, source,
                 "UICornerInstance.CornerRadius = UDim.new(PxRounding and 0 or 1, PxRounding or 0)",
                 "UICornerInstance.CornerRadius = UDim.new(0, PxRounding or 0)")
             if ok2 and type(sharp) == "string" then
                 source = sharp
             end
-            local okMouse, mousePatched = pcall(VMaxPatchTouchMouse, source)
+            local okMouse, mousePatched = pcall(GrimeraPatchTouchMouse, source)
             if okMouse and type(mousePatched) == "string" then
                 source = mousePatched
             end
         elseif modulePath == "widgets/Input" then
-            local ok, patched = pcall(VMaxPatchTouch, source, "inputObject")
+            local ok, patched = pcall(GrimeraPatchTouch, source, "inputObject")
             if ok and type(patched) == "string" then
                 source = patched
             end
-            local okSlider, sliderPatched = pcall(VMaxPatchSliderTouch, source)
+            local okSlider, sliderPatched = pcall(GrimeraPatchSliderTouch, source)
             if okSlider and type(sliderPatched) == "string" then
                 source = sliderPatched
             end
         elseif modulePath == "widgets/Window" then
-            local ok, patched = pcall(VMaxPatchWindowBounds, source)
+            local ok, patched = pcall(GrimeraPatchWindowBounds, source)
             if ok and type(patched) == "string" then
                 source = patched
             end
         elseif modulePath == "Internal" then
-            local ok, patched = pcall(VMaxReplaceAll, source,
+            local ok, patched = pcall(GrimeraReplaceAll, source,
                 "UICorner(SelectionImageObject, 2)",
                 "UICorner(SelectionImageObject, 0)")
             if ok and type(patched) == "string" then
@@ -1872,16 +2097,16 @@ local function VMaxLoadIris()
         end
 
         source = source:gsub("require%s*%(%s*script([%w_%.]*)%s*%)", function(chain)
-            return "__vmaxRequire(" .. string.format("%q", ResolvePath(modulePath, chain)) .. ")"
+            return "__grimeraRequire(" .. string.format("%q", ResolvePath(modulePath, chain)) .. ")"
         end)
 
-        local chunk, compileError = loadstring("return function(__vmaxRequire)\n" .. source .. "\nend", "Iris/" .. path)
+        local chunk, compileError = loadstring("return function(__grimeraRequire)\n" .. source .. "\nend", "Iris/" .. path)
         if not chunk then
-            error("V-Max: Iris compile error (" .. path .. "): " .. tostring(compileError), 0)
+            error("grimera: Iris compile error (" .. path .. "): " .. tostring(compileError), 0)
         end
         local loader = chunk()
         if type(loader) ~= "function" then
-            error("V-Max: Iris module did not compile to a function (" .. path .. ")", 0)
+            error("grimera: Iris module did not compile to a function (" .. path .. ")", 0)
         end
         local result = loader(IrisRequire)
         cache[path] = result
@@ -1893,13 +2118,13 @@ local function VMaxLoadIris()
     if not ok then
         error("Iris failed to load: " .. tostring(IrisLib), 0)
     end
-    print("[V-Max] Iris ready")
+    print("[grimera] Iris ready")
     return IrisLib
 end
 
-irisOk, Iris = pcall(VMaxLoadIris)
+irisOk, Iris = pcall(GrimeraLoadIris)
 if not irisOk then
-    VMaxDiag.fatal("Iris could not be loaded.\n\n" .. tostring(Iris))
+    GrimeraDiag.fatal("Iris could not be loaded.\n\n" .. tostring(Iris))
     return
 end
 
@@ -1931,7 +2156,7 @@ do
     end
     local initOk, initErr = pcall(Iris.Init, irisParent, nil, true)
     if not initOk then
-        VMaxDiag.fatal("Iris.Init failed for parent " .. tostring(irisParent) .. ":\n" .. tostring(initErr))
+        GrimeraDiag.fatal("Iris.Init failed for parent " .. tostring(irisParent) .. ":\n" .. tostring(initErr))
         return
     end
     local uiRoot = nil
@@ -1949,7 +2174,7 @@ do
     end
     local function tagOwnedRoot(root)
         if root then
-            root:SetAttribute("VMaxOwner", _configGen)
+            root:SetAttribute("GrimeraOwner", _configGen)
             _G._417_uiRoot = root
         end
     end
@@ -1959,8 +2184,8 @@ do
         _G._417_irisInternal = irisInternal
     end
     if irisInternal and type(irisInternal._generateRootInstance) == "function"
-        and not irisInternal.__vmaxRootTagged then
-        irisInternal.__vmaxRootTagged = true
+        and not irisInternal.__grimeraRootTagged then
+        irisInternal.__grimeraRootTagged = true
         local originalGenerateRoot = irisInternal._generateRootInstance
         irisInternal._generateRootInstance = function(...)
             originalGenerateRoot(...)
@@ -1968,18 +2193,18 @@ do
         end
     end
     if irisInternal then
-        pcall(VMaxStopIrisCycles, irisInternal)
+        pcall(GrimeraStopIrisCycles, irisInternal)
     end
-    VMaxSweepStaleUi(_configGen)
-    VMaxWatchStrayUi(_configGen)
+    GrimeraSweepStaleUi(_configGen)
+    GrimeraWatchStrayUi(_configGen)
     for _, delay in ipairs({ 1, 4, 10 }) do
         task.delay(delay, function()
             if _G._417_gen == _configGen then
-                VMaxSweepStaleUi(_configGen)
+                GrimeraSweepStaleUi(_configGen)
             end
         end)
     end
-    print("[V-Max] Iris initialised in " .. tostring(irisParent))
+    print("[grimera] Iris initialised in " .. tostring(irisParent))
 end
 
 _G._417_shutdown = function()
@@ -2005,8 +2230,14 @@ _G._417_shutdown = function()
         if _G._417_setThunderNoCD then _G._417_setThunderNoCD(false) end
     end)
     pcall(function()
+        if _G._417_setDashNoCD then _G._417_setDashNoCD(false) end
+    end)
+    pcall(function()
+        if _G._417_setSuperJumpNoCD then _G._417_setSuperJumpNoCD(false) end
+    end)
+    pcall(function()
         for _, d in ipairs(workspace:GetDescendants()) do
-            if d.Name == "VMax_AbilityESP" then
+            if d.Name == "Grimera_AbilityESP" then
                 d:Destroy()
             end
         end
@@ -2104,12 +2335,12 @@ local themeOk, themeErr = pcall(Iris.UpdateGlobalConfig, {
     ScreenInsets = Enum.ScreenInsets.None,
 })
 if not themeOk then
-    VMaxDiag.fatal("Iris theme error:\n" .. tostring(themeErr))
+    GrimeraDiag.fatal("Iris theme error:\n" .. tostring(themeErr))
 end
 
-VMaxIsTouch = UserInputService.TouchEnabled and (not UserInputService.MouseEnabled or (workspace.CurrentCamera ~= nil and workspace.CurrentCamera.ViewportSize.X < 1024))
+GrimeraIsTouch = UserInputService.TouchEnabled and (not UserInputService.MouseEnabled or (workspace.CurrentCamera ~= nil and workspace.CurrentCamera.ViewportSize.X < 1024))
 
-if VMaxIsTouch then
+if GrimeraIsTouch then
     pcall(Iris.UpdateGlobalConfig, {
         TextSize = 14,
         FramePadding = Vector2.new(7, 5),
@@ -2123,15 +2354,15 @@ if VMaxIsTouch then
     })
 end
 
-local VMaxToastGui
-local VMaxToastOrder = 0
+local GrimeraToastGui
+local GrimeraToastOrder = 0
 
 Notify = function(title, content, duration)
     pcall(function()
-        if not VMaxToastGui or not VMaxToastGui.Parent then
+        if not GrimeraToastGui or not GrimeraToastGui.Parent then
             local gui = Instance.new("ScreenGui")
-            gui.Name = "VMax_Notifications"
-            gui:SetAttribute("VMaxGen", _configGen)
+            gui.Name = "Grimera_Notifications"
+            gui:SetAttribute("GrimeraGen", _configGen)
             gui.ResetOnSpawn = false
             gui.IgnoreGuiInset = true
             gui.DisplayOrder = 1000
@@ -2155,7 +2386,7 @@ Notify = function(title, content, duration)
 
             local parent = game:FindFirstChild("CoreGui")
             if parent then
-                local stale = parent:FindFirstChild("VMax_Notifications")
+                local stale = parent:FindFirstChild("Grimera_Notifications")
                 if stale then
                     stale:Destroy()
                 end
@@ -2166,16 +2397,16 @@ Notify = function(title, content, duration)
             end
             if not gui.Parent then
                 local playerGui = LocalPlayer:WaitForChild("PlayerGui")
-                local stale = playerGui:FindFirstChild("VMax_Notifications")
+                local stale = playerGui:FindFirstChild("Grimera_Notifications")
                 if stale then
                     stale:Destroy()
                 end
                 gui.Parent = playerGui
             end
-            VMaxToastGui = gui
+            GrimeraToastGui = gui
         end
 
-        local holder = VMaxToastGui:FindFirstChild("Holder")
+        local holder = GrimeraToastGui:FindFirstChild("Holder")
         if not holder then
             return
         end
@@ -2192,7 +2423,7 @@ Notify = function(title, content, duration)
             end
         end
 
-        VMaxToastOrder += 1
+        GrimeraToastOrder += 1
         local card = Instance.new("CanvasGroup")
         card.Size = UDim2.new(1, 0, 0, 0)
         card.AutomaticSize = Enum.AutomaticSize.Y
@@ -2200,7 +2431,7 @@ Notify = function(title, content, duration)
         card.BackgroundTransparency = 0.03
         card.BorderSizePixel = 0
         card.GroupTransparency = 1
-        card.LayoutOrder = VMaxToastOrder
+        card.LayoutOrder = GrimeraToastOrder
         card.Parent = holder
 
         local corner = Instance.new("UICorner")
@@ -2233,7 +2464,7 @@ Notify = function(title, content, duration)
         titleLabel.TextSize = 13
         titleLabel.TextColor3 = PURE_WHITE
         titleLabel.TextXAlignment = Enum.TextXAlignment.Left
-        titleLabel.Text = tostring(title or "v-max xtreme red")
+        titleLabel.Text = tostring(title or "grimera")
         titleLabel.LayoutOrder = 1
         titleLabel.Parent = card
 
@@ -2262,19 +2493,19 @@ Notify = function(title, content, duration)
     end)
 end
 
-VMaxApplyIrisBackground = nil
+GrimeraApplyIrisBackground = nil
 do
-    local BG_IMAGE_NAME = "vmax_bg.jpg"
+    local BG_IMAGE_NAME = "grimera_bg.jpg"
 
-    local VMaxBase64Lookup = {}
+    local GrimeraBase64Lookup = {}
     do
         local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
         for i = 1, 64 do
-            VMaxBase64Lookup[string.byte(alphabet, i)] = i - 1
+            GrimeraBase64Lookup[string.byte(alphabet, i)] = i - 1
         end
     end
 
-    local function VMaxBase64Decode(data)
+    local function GrimeraBase64Decode(data)
         local length = #data
         local out = table.create((length * 3) // 4)
         local buffer, bits = 0, 0
@@ -2283,7 +2514,7 @@ do
             if byte == 61 then
                 break
             end
-            local value = VMaxBase64Lookup[byte]
+            local value = GrimeraBase64Lookup[byte]
             if value then
                 buffer = buffer * 64 + value
                 bits += 6
@@ -2298,108 +2529,260 @@ do
         return table.concat(out)
     end
 
-    -- VMAX_BG_DATA_START
-    local VMaxBgBase64 = table.concat({
-        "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",
+    -- GRIMERA_BG_DATA_START
+    local GrimeraBgBase64 = table.concat({
+        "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",
+        "PVDuXtD5kODDkIeB+pY48Tf+FT+3NlMGggxx5Gr4QeIJzoyV7QaCjwnLZnXD788YvhG7+Eh1rj0YD1e0qP0MXwHSUBauhFsZw2nl4OaINMErLs1/AlInBUu2",
+        "3vBpyIY2CHJMZYuPQ+4g6INvKSkp+lCAdIklYBiWsQ3l+8d9ONmtMbohm/Ir8DDw0E0Vk85H8TghDRM9vkYPuD+hRgtWiG3vc1lmJ2JfyY+8IvTsSwoLbOra",
+        "AOEw842qQMTQ885qzMLKpGAlesG1JOBrNsPeU0IeMW4EbIpMpdyJlWHWX7BHi57lCax6yaAe6WajEtT6z7KRmqSipEAG7yB8EHdGEIIMtaJYRhhwf8ZXqeic",
+        "AgPWRBlxZVGSaIJPA2Irhozz1ejMuEvaJuiOcsXtAJrcQzBAh1zExWvharEI4sNZTv8AoKVZa+tiWh7zgPeAaJTOX4A2pV6xLIlfHiZg9pAryBtB8B2RnEMx",
+        "Y5ltrHiRuBFZszlq9/mMEXGsuiFpv9pUhThu8BvNM6DgPzeFpRBNosQ1lW6Kxh1mbriaQ9LAM0x0gXcgIZwekU28NosaOSv2q8mpKlTAJG2MXDIu3GDfuvqN",
+        "YLY1honioEtzSDpzuGeHqcf04zdJgW/5M0kNF4VsRlLuGyL1JpGyjgc6X4itJWSs5XnKQFmohd2y1EXSFqVvU9aZY7qJXvaD9jgbUJwfQ17zg052cg2gSg4w",
+        "PJWG84nhaIGAbJX8ATql411WI/8AKTgi5TGjmkqsPom/HVNTD0lCq8Kyv4Kl1JThDyf/2gAMAwEAAgADAAAAEPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+        "PPPPPPPPPPPPPPPPPPPPPPOPuJsvPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPEKLRydvPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPA7PYX/VtPPPPPPPPPPPPP",
+        "PPPPPPPPPPPPPPPPPPDxdE73TevPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPNLI1haUivPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPOmJCPrDcvPPPPPPPPPPPPPPP",
+        "PPPPPPPPPPPPPPPGEkkkrZLvPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPpIOfjb0NPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPrujT3YtkvfPPPPPPPPPPPPPPPP",
+        "PPPPPPPPPPPPKELHCGggT1PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPBFpQPCoyjNPPPPONPPPPPPPPPPPPPPPPPPPPPPPFq7IeLhFbXvPPPIAPPPPPPPPPPPPP",
+        "PPPPPPPPPPMm8F6jeb2lPPONLCPPPPPPPPPPPPPPPPPPPPPPtOt+u6FdU4PPPPLPPPPPPPPPPPPPPPPPPPPPPPM1uIvS4NTXbPPPPPPPPPPPPPPPPPPPPPPP",
+        "PPPPPB3NHsw4LSY8vPPPPPPPPPPPPPPPPPPPPPPPPPPPPJFnFvw0/R+PPPPPPPPPPPPPPPPPPPPPPPPPOdNIcKPdCay/2wfPPPPPPPPPPPPPPPPPPPPPPPIm",
+        "AOgzGrSY9vXW+UvPPPPPPPPPPPPPPPPPPPPPPP8ATzEQjr/x28IG1t4bDTzzzzzzzzzzzzzzzzzzzwlRwsD3EdCmRSaiCRwJbzzyjzzzzzzzzzzzzzzzzwyi",
+        "nPXVL+SdTwV2vzwyapjzzzzzzzzzzzzzzzzzzz2zgnIThqKzzqmzzzzxx57zzzzzzzzzzzzzzzzzzzywbnV4Bdwzv/7zzzzzyxaDTzzzzzzzzzzzzzzzzzzy",
+        "yLM0MLV8DTzzzzzzyxbzzzzzzzzzzzzzzzzzzzz6Ff4/d+1bTyjzzzzzyzzzzzzzzzzzzzzzzzzjyRVy/l7Sio0zT7KaYrKI4DzzzzzzzzzzzzzzxzgarFqX",
+        "/jWEwmv27TZzxywhTzzzzzzzzzzzzzzzzwyBq6XkHDKnzzzzzzzzzzzzzzzzzzzzzzzzzzzzzyyAqxyxzzzzzzzzzzzzzzzz/8QAIREBAAICAgMBAAMAAAAA",
+        "AAAAAQARECExUCBAQVFgYXH/2gAIAQMBAT8Q/kPPSnT/ACGETnphqbCOCavoggu2A0IlsR1Fs6IlBRFxNMdL6MrAMCUJD6yujNRlROZDepaMJXQhLNy1NW42",
+        "gzbod2JHNR6DmHcXd+wb8L6EUkF2/MB0nJg3f96J7OUH7PwnEUajgP28E4j7125uql4VNy0rp78V9oTLQwkflErXmHs2MqXKwOJyD3jKm81gblUuX5r7NTLG",
+        "DEdEoLIQNETBGBH26J9KXiJdFOIbmUyFLfJ9o/b3hqLyyEE0ypNaGEblsHXQ8pbSXDcMMqp0L6RwIIH9sW99AbgqmCCA7ju2BH3x5iYshzRVuEIte/Y1GC0r",
+        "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",
     })
-    -- VMAX_BG_DATA_END
+    -- GRIMERA_BG_DATA_END
 
-    local VMaxBgAsset = nil
-    local VMaxBgApplied = false
-    local VMaxFrameStyled = false
-    local VMaxBgWaitStart = os.clock()
+    local GrimeraBgAsset = nil
+    local GrimeraBgApplied = false
+    local GrimeraFrameStyled = false
+    local GrimeraBgWaitStart = os.clock()
 
-    local function VMaxLoadBackground()
+    local function GrimeraLoadBackground()
         local ok, asset = pcall(function()
             if not (writefile and getcustomasset) then
                 return nil
             end
+            local decoded = GrimeraBase64Decode(GrimeraBgBase64)
             local needsWrite = true
             if isfile and isfile(BG_IMAGE_NAME) then
                 local sizeOk, size = pcall(function()
                     return #readfile(BG_IMAGE_NAME)
                 end)
-                needsWrite = not (sizeOk and type(size) == "number" and size > 1024)
+                needsWrite = not (sizeOk and type(size) == "number" and size == #decoded)
             end
             if needsWrite then
-                writefile(BG_IMAGE_NAME, VMaxBase64Decode(VMaxBgBase64))
+                writefile(BG_IMAGE_NAME, decoded)
             end
             return getcustomasset(BG_IMAGE_NAME)
         end)
@@ -2410,14 +2793,14 @@ do
     end
 
     task.spawn(function()
-        local asset = VMaxLoadBackground()
+        local asset = GrimeraLoadBackground()
         if asset then
-            VMaxBgAsset = asset
+            GrimeraBgAsset = asset
         end
     end)
 
-    VMaxApplyIrisBackground = function(windowWidget)
-        if VMaxBgApplied and VMaxFrameStyled then
+    GrimeraApplyIrisBackground = function(windowWidget)
+        if GrimeraBgApplied and GrimeraFrameStyled then
             return
         end
         local gui = windowWidget and windowWidget.Instance
@@ -2433,12 +2816,12 @@ do
         local titleBar = content and content:FindFirstChild("TitleBar")
         local container = content and content:FindFirstChild("WindowContainer")
 
-        if not VMaxFrameStyled then
-            VMaxFrameStyled = true
+        if not GrimeraFrameStyled then
+            GrimeraFrameStyled = true
             pcall(function()
                 if content then
                     local accent = Instance.new("Frame")
-                    accent.Name = "VMaxTitleAccent"
+                    accent.Name = "GrimeraTitleAccent"
                     accent.Size = UDim2.new(1, 0, 0, 2)
                     accent.Position = UDim2.new(0, 0, 0, 0)
                     accent.BackgroundColor3 = RED_GLOW
@@ -2447,7 +2830,7 @@ do
                     accent.Parent = content
 
                     local rule = Instance.new("Frame")
-                    rule.Name = "VMaxTitleRule"
+                    rule.Name = "GrimeraTitleRule"
                     rule.AnchorPoint = Vector2.new(0, 1)
                     rule.Size = UDim2.new(1, 0, 0, 1)
                     rule.Position = UDim2.new(0, 0, 1, 0)
@@ -2459,22 +2842,22 @@ do
             end)
         end
 
-        if VMaxBgApplied then
+        if GrimeraBgApplied then
             return
         end
 
-        if not VMaxBgAsset then
+        if not GrimeraBgAsset then
             -- no custom asset support / decode failed: restore a solid window background
-            if os.clock() - VMaxBgWaitStart > 8 then
+            if os.clock() - GrimeraBgWaitStart > 8 then
                 if container then
                     container.BackgroundTransparency = 0.06
                 end
-                VMaxBgApplied = true
+                GrimeraBgApplied = true
             end
             return
         end
 
-        VMaxBgApplied = true
+        GrimeraBgApplied = true
         _G._417_window = gui
 
         pcall(function()
@@ -2493,11 +2876,11 @@ do
             end
 
             local img = Instance.new("ImageLabel")
-            img.Name = "VMaxBgImage"
+            img.Name = "GrimeraBgImage"
             img.Size = UDim2.fromScale(1, 1)
             img.BackgroundTransparency = 1
             img.BorderSizePixel = 0
-            img.Image = VMaxBgAsset
+            img.Image = GrimeraBgAsset
             img.ImageTransparency = 0
             img.ScaleType = Enum.ScaleType.Stretch
             img.ZIndex = 0
@@ -2509,7 +2892,7 @@ do
             imgCorner.Parent = img
 
             local tint = Instance.new("Frame")
-            tint.Name = "VMaxBgTint"
+            tint.Name = "GrimeraBgTint"
             tint.Size = UDim2.fromScale(1, 1)
             tint.BackgroundColor3 = VANTA_BG
             tint.BackgroundTransparency = 0.45
@@ -2525,15 +2908,15 @@ do
 end
 end
 
-local BuildVMaxUI
-VMaxTrack(Iris:Connect(function()
-    if VMaxDiag.buildBroken or not BuildVMaxUI then
+local BuildGrimeraUI
+GrimeraTrack(Iris:Connect(function()
+    if GrimeraDiag.buildBroken or not BuildGrimeraUI then
         return
     end
-    local ok, err = pcall(BuildVMaxUI)
+    local ok, err = pcall(BuildGrimeraUI)
     if not ok then
-        VMaxDiag.buildBroken = true
-        VMaxDiag.fatal("UI build error:\n" .. tostring(err))
+        GrimeraDiag.buildBroken = true
+        GrimeraDiag.fatal("UI build error:\n" .. tostring(err))
     end
 end))
 
@@ -2615,12 +2998,17 @@ local function GetParryAnimation(swordName)
     end
     local animation
     if Achaotic_SwordAPI and type(Achaotic_SwordAPI.GetAnimations) == "function" then
+        -- Prefer the grab variant so the parry plays the catch animation
+        -- whenever the sword has one, and fall back to the normal swing.
         local ok, animations = pcall(function()
-            return Achaotic_SwordAPI:GetAnimations(character, {"Parry", "GrabParry"}, animationType, swordType)
+            return Achaotic_SwordAPI:GetAnimations(character, {"GrabParry", "Parry"}, animationType, swordType)
         end)
         if ok and type(animations) == "table" then
             for _, anim in pairs(animations) do
-                if typeof(anim) == "Instance" then animation = anim break end
+                if typeof(anim) == "Instance" then
+                    if not animation then animation = anim end
+                    if anim:GetAttribute("GrabParry") then animation = anim break end
+                end
             end
         end
     end
@@ -2677,9 +3065,14 @@ do
     end
 end
 
+local lastGrabAnimAt = 0
+local GRAB_ANIM_COOLDOWN = 0.3
+
 local function PlayParry_Animation()
     if not config.animfix then return end
     if isInLobby() or not is_player_alive_and_in_alive() then return end
+    local now = os.clock()
+    if now - lastGrabAnimAt < GRAB_ANIM_COOLDOWN then return end
     local humanoid = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
     if not humanoid or humanoid.Health <= 0 then return end
     local animator = humanoid:FindFirstChildOfClass("Animator") or humanoid:FindFirstChild("Animator")
@@ -2702,6 +3095,7 @@ local function PlayParry_Animation()
         end
         if not animation then return end
     end
+    lastGrabAnimAt = now
     if AnimationController then
         for _, track in pairs(AnimationController:GetPlayingAnimationTracks(animator)) do
             if track:GetAttribute("SuccessParry") then pcall(StopAnimation, track) end
@@ -2753,12 +3147,12 @@ end
 pcall(function()
     local m1StopRemote = ReplicatedStorage.Remotes:FindFirstChild("M1Stop")
     if m1StopRemote then
-        VMaxTrack(m1StopRemote.Event:Connect(function(value) ParryM1Stop = value end))
+        GrimeraTrack(m1StopRemote.Event:Connect(function(value) ParryM1Stop = value end))
     end
 end)
 
 pcall(function()
-    VMaxTrack(ReplicatedStorage.Remotes.ParrySuccess.OnClientEvent:Connect(function()
+    GrimeraTrack(ReplicatedStorage.Remotes.ParrySuccess.OnClientEvent:Connect(function()
         _G._417_parrySuccessAt = os.clock()
         _G._417_lastParrySuccessBall = _G._417_lastParryBall
         _G._417_lastParrySuccessAt = _G._417_parrySuccessAt
@@ -2816,7 +3210,7 @@ do
         end)
     end
     HookParryCooldownTracker(LocalPlayer.Character)
-    VMaxTrack(LocalPlayer.CharacterAdded:Connect(HookParryCooldownTracker))
+    GrimeraTrack(LocalPlayer.CharacterAdded:Connect(HookParryCooldownTracker))
 end
 
 local Skin_State = {
@@ -2982,7 +3376,7 @@ local function Skin_Hook_Remotes()
                         end
                         Skin_State.HookedFuncs[OurFunc] = true
                         local Entry = { Orig = Connection, OrigFn = Func, WrapFn = OurFunc }
-                        Entry.Wrap = VMaxTrack(Remote.OnClientEvent:Connect(OurFunc))
+                        Entry.Wrap = GrimeraTrack(Remote.OnClientEvent:Connect(OurFunc))
                         Skin_State.Installed[RemoteName] = Skin_State.Installed[RemoteName] or {}
                         table.insert(Skin_State.Installed[RemoteName], Entry)
                     end
@@ -2999,7 +3393,7 @@ local function BindSkinCharacterWatchers()
     end
     local char = LocalPlayer.Character
     if char then
-        Skin_State.ConnEquipAttr = VMaxTrack(char:GetAttributeChangedSignal("CurrentlyEquippedSword"):Connect(function()
+        Skin_State.ConnEquipAttr = GrimeraTrack(char:GetAttributeChangedSignal("CurrentlyEquippedSword"):Connect(function()
             if not Skin_State.Enabled or Skin_State.ApplyingSword or Skin_State.SwordModel == "" then return end
             local cur = char:GetAttribute("CurrentlyEquippedSword")
             if cur ~= Skin_State.SwordModel then
@@ -3052,7 +3446,7 @@ local function Skin_Initialize()
     BindSkinCharacterWatchers()
 
     if not Skin_State.ConnCharAdded then
-        Skin_State.ConnCharAdded = VMaxTrack(LocalPlayer.CharacterAdded:Connect(function()
+        Skin_State.ConnCharAdded = GrimeraTrack(LocalPlayer.CharacterAdded:Connect(function()
             task.wait(0.6)
             BindSkinCharacterWatchers()
             if Skin_State.Enabled and Skin_State.SwordModel ~= "" then
@@ -3399,7 +3793,7 @@ local function WeldHatToCharacter(accessory, character)
         local targetAtt = character:FindFirstChild(attachment.Name, true)
         if targetAtt and targetAtt:IsA("Attachment") and targetAtt.Parent and targetAtt.Parent:IsA("BasePart") then
             local weld = Instance.new("Weld")
-            weld.Name = "VMax_HatWeld"
+            weld.Name = "Grimera_HatWeld"
             weld.Part0 = handle
             weld.Part1 = targetAtt.Parent
             weld.C0 = attachment.CFrame
@@ -3412,7 +3806,7 @@ local function WeldHatToCharacter(accessory, character)
     local head = character:FindFirstChild("Head")
     if head and head:IsA("BasePart") then
         local weld = Instance.new("Weld")
-        weld.Name = "VMax_HatWeld"
+        weld.Name = "Grimera_HatWeld"
         weld.Part0 = handle
         weld.Part1 = head
         weld.C0 = CFrame.new(0, -0.55, 0)
@@ -3423,7 +3817,7 @@ end
 local function ClearSpoofedHats(character)
     if not character then return end
     for _, child in ipairs(character:GetChildren()) do
-        if child:IsA("Accoutrement") and child:GetAttribute("VMaxSpoofedHat") then
+        if child:IsA("Accoutrement") and child:GetAttribute("GrimeraSpoofedHat") then
             child:Destroy()
         end
     end
@@ -3470,8 +3864,8 @@ ApplyHatAccessory = function(character, assetId)
     local acc = LoadAccessoryFromId(assetId)
     if not acc then return false end
 
-    acc.Name = "VMax_Hat_" .. tostring(assetId)
-    acc:SetAttribute("VMaxSpoofedHat", true)
+    acc.Name = "Grimera_Hat_" .. tostring(assetId)
+    acc:SetAttribute("GrimeraSpoofedHat", true)
 
     pcall(function()
         hum:AddAccessory(acc)
@@ -3487,7 +3881,7 @@ EnableHatSpoofer = function(rawId, notifyOnSuccess)
     local id = ParseAccessoryId(rawId)
     if not id then
         if notifyOnSuccess then
-            Notify("v-max xtreme red", "Enter a valid Hat Accessory ID first.", 4)
+            Notify("grimera", "Enter a valid Hat Accessory ID first.", 4)
         end
         return false
     end
@@ -3499,7 +3893,7 @@ EnableHatSpoofer = function(rawId, notifyOnSuccess)
 
     local okApplied = false
     if not HatSpoofer.connCharAdded then
-        HatSpoofer.connCharAdded = VMaxTrack(LocalPlayer.CharacterAdded:Connect(function(char)
+        HatSpoofer.connCharAdded = GrimeraTrack(LocalPlayer.CharacterAdded:Connect(function(char)
             task.wait(0.4)
             if HatSpoofer.enabled and HatSpoofer.accessoryId then
                 ApplyHatAccessory(char, HatSpoofer.accessoryId)
@@ -3513,9 +3907,9 @@ EnableHatSpoofer = function(rawId, notifyOnSuccess)
         end
         if notifyOnSuccess then
             if okApplied then
-                Notify("v-max xtreme red", "equipped hat ID: " .. tostring(id), 3)
+                Notify("grimera", "equipped hat ID: " .. tostring(id), 3)
             else
-                Notify("v-max xtreme red", "could not load accessory ID " .. tostring(id) .. ".", 4)
+                Notify("grimera", "could not load accessory ID " .. tostring(id) .. ".", 4)
             end
         end
     end)
@@ -3600,7 +3994,7 @@ UpdateWinstreakDisplay = function()
 
     DisconnectWinstreakDisplayHooks()
 
-    WinstreakSpoofer.connText = VMaxTrack(valueLbl:GetPropertyChangedSignal("Text"):Connect(function()
+    WinstreakSpoofer.connText = GrimeraTrack(valueLbl:GetPropertyChangedSignal("Text"):Connect(function()
         if not WinstreakSpoofer.enabled or WinstreakSpoofer.updating then return end
         WinstreakSpoofer.originalText = valueLbl.Text
         WinstreakSpoofer.updating = true
@@ -3610,7 +4004,7 @@ UpdateWinstreakDisplay = function()
         WinstreakSpoofer.updating = false
     end))
 
-    WinstreakSpoofer.connEnabled = VMaxTrack(display:GetPropertyChangedSignal("Enabled"):Connect(function()
+    WinstreakSpoofer.connEnabled = GrimeraTrack(display:GetPropertyChangedSignal("Enabled"):Connect(function()
         if not WinstreakSpoofer.enabled or WinstreakSpoofer.updating then return end
         WinstreakSpoofer.originalEnabled = display.Enabled
         WinstreakSpoofer.updating = true
@@ -3622,7 +4016,7 @@ end
 EnableWinstreakSpoofer = function()
     WinstreakSpoofer.enabled = true
     if not WinstreakSpoofer.connChar then
-        WinstreakSpoofer.connChar = VMaxTrack(LocalPlayer.CharacterAdded:Connect(function()
+        WinstreakSpoofer.connChar = GrimeraTrack(LocalPlayer.CharacterAdded:Connect(function()
             WinstreakSpoofer.originalText = nil
             WinstreakSpoofer.originalIcon = nil
             WinstreakSpoofer.originalEnabled = nil
@@ -3693,27 +4087,48 @@ local function GetPersistedCosmetics()
     return store
 end
 
+local function IsKorbloxSpoofMesh(child)
+    return child:GetAttribute("GrimeraKorbloxMesh") == true
+        or string.find(child.MeshId or "", "101851696", 1, true) ~= nil
+end
+
+local function RememberLegMesh(entry, child)
+    if not entry or not entry.rightLegChildren then return end
+    if not child:IsA("SpecialMesh") then return end
+    if IsKorbloxSpoofMesh(child) then return end
+    for _, existing in ipairs(entry.rightLegChildren) do
+        if existing.MeshId == child.MeshId then
+            existing.Name = child.Name
+            existing.TextureId = child.TextureId
+            existing.Scale = child.Scale
+            return
+        end
+    end
+    table.insert(entry.rightLegChildren, {
+        Name = child.Name,
+        MeshId = child.MeshId,
+        TextureId = child.TextureId,
+        Scale = child.Scale,
+    })
+end
+
 local function SaveOriginalMeshes(char)
     local rightLeg = char:FindFirstChild("RightLeg") or char:FindFirstChild("Right Leg")
     if not rightLeg then return end
     local store = GetPersistedCosmetics()
-    if store[char] and store[char].rightLegChildren then
-        PlayerCosmeticsCleanup[char] = store[char]
-        return
+    local entry = store[char]
+    if not entry then
+        entry = {}
+        store[char] = entry
     end
-    if not PlayerCosmeticsCleanup[char] then PlayerCosmeticsCleanup[char] = {} end
-    if not PlayerCosmeticsCleanup[char].rightLegChildren then
-        PlayerCosmeticsCleanup[char].rightLegChildren = {}
-        for _, child in ipairs(rightLeg:GetChildren()) do
-            if child:IsA("SpecialMesh") then
-                table.insert(PlayerCosmeticsCleanup[char].rightLegChildren, {
-                    MeshId = child.MeshId,
-                    TextureId = child.TextureId,
-                    Scale = child.Scale,
-                })
-            end
-        end
-        store[char] = PlayerCosmeticsCleanup[char]
+    PlayerCosmeticsCleanup[char] = entry
+    if not entry.rightLegChildren then
+        entry.rightLegChildren = {}
+    end
+    -- Capture every real leg mesh (package meshes can arrive late) but never
+    -- our own Korblox spoof, so toggling off restores the actual leg.
+    for _, child in ipairs(rightLeg:GetChildren()) do
+        RememberLegMesh(entry, child)
     end
 end
 
@@ -3724,26 +4139,95 @@ local function ApplyKorbloxMesh(char)
         if child:IsA("SpecialMesh") then child:Destroy() end
     end
     local mesh = Instance.new("SpecialMesh")
+    mesh.Name = "Mesh"
+    mesh:SetAttribute("GrimeraKorbloxMesh", true)
     mesh.MeshId = "rbxassetid://101851696"
     mesh.TextureId = "rbxassetid://115727863"
     mesh.Scale = Vector3.new(1, 1, 1)
     mesh.Parent = rightLeg
 end
 
+-- The avatar loader can replace the leg mesh a moment after CharacterAdded
+-- (and an older generation's cleanup can land late). Re-apply whenever a
+-- foreign SpecialMesh appears so the toggle never ends up checked but bare.
+-- The guard is per-generation: re-injecting disconnects old connections, so a
+-- persistent attribute would wrongly suppress the new watcher.
+local KorbloxWatchedLegs = setmetatable({}, { __mode = "k" })
+local function WatchKorbloxLeg(char)
+    local rightLeg = char:FindFirstChild("RightLeg") or char:FindFirstChild("Right Leg")
+    if not rightLeg then return end
+    if KorbloxWatchedLegs[rightLeg] then return end
+    KorbloxWatchedLegs[rightLeg] = true
+    GrimeraTrack(rightLeg.ChildAdded:Connect(function(child)
+        if not config.optim.korblox then return end
+        if not child:IsA("SpecialMesh") then return end
+        if IsKorbloxSpoofMesh(child) then return end
+        -- A package mesh can arrive after the first save; keep it so toggling
+        -- Korblox off restores the real leg instead of a bare block.
+        local entry = PlayerCosmeticsCleanup[char] or GetPersistedCosmetics()[char]
+        if not entry then
+            entry = {}
+            GetPersistedCosmetics()[char] = entry
+            PlayerCosmeticsCleanup[char] = entry
+        end
+        if not entry.rightLegChildren then entry.rightLegChildren = {} end
+        RememberLegMesh(entry, child)
+        task.defer(function()
+            if config.optim.korblox and LocalPlayer.Character == char and char.Parent then
+                ApplyKorbloxMesh(char)
+            end
+        end)
+    end))
+    -- The loader can also clear the leg without adding a replacement. If our
+    -- spoof mesh disappears, put it back (the deferred check sees the fresh
+    -- spoof created by ApplyKorbloxMesh and does nothing, so this cannot loop).
+    GrimeraTrack(rightLeg.ChildRemoved:Connect(function(child)
+        if not config.optim.korblox then return end
+        if not child:IsA("SpecialMesh") then return end
+        if not IsKorbloxSpoofMesh(child) then return end
+        task.defer(function()
+            if not config.optim.korblox then return end
+            if LocalPlayer.Character ~= char or not char.Parent then return end
+            local leg = char:FindFirstChild("RightLeg") or char:FindFirstChild("Right Leg")
+            if leg ~= rightLeg then return end
+            for _, c in ipairs(rightLeg:GetChildren()) do
+                if c:IsA("SpecialMesh") and IsKorbloxSpoofMesh(c) then return end
+            end
+            ApplyKorbloxMesh(char)
+        end)
+    end))
+end
+
 local function RestoreOriginalMeshes(char)
     local rightLeg = char:FindFirstChild("RightLeg") or char:FindFirstChild("Right Leg")
     if not rightLeg then return end
+    local hasSpoof = false
+    for _, child in ipairs(rightLeg:GetChildren()) do
+        if child:IsA("SpecialMesh") and IsKorbloxSpoofMesh(child) then
+            hasSpoof = true
+            break
+        end
+    end
+    -- Nothing of ours to undo: leave the game's own leg mesh untouched
+    -- instead of destroying and recreating it on every refresh.
+    if not hasSpoof then return end
     for _, child in ipairs(rightLeg:GetChildren()) do
         if child:IsA("SpecialMesh") then child:Destroy() end
     end
     local entry = PlayerCosmeticsCleanup[char] or GetPersistedCosmetics()[char]
     if entry and entry.rightLegChildren then
         for _, data in ipairs(entry.rightLegChildren) do
-            local mesh = Instance.new("SpecialMesh")
-            mesh.MeshId = data.MeshId
-            mesh.TextureId = data.TextureId
-            mesh.Scale = data.Scale
-            mesh.Parent = rightLeg
+            -- Older builds could save the spoof itself as the "original"
+            -- (those entries have no Name). Never re-add it.
+            local staleSpoof = data.Name == nil and string.find(data.MeshId or "", "101851696", 1, true) ~= nil
+            if not staleSpoof then
+                local mesh = Instance.new("SpecialMesh")
+                if data.Name and data.Name ~= "" then mesh.Name = data.Name end
+                mesh.MeshId = data.MeshId
+                mesh.TextureId = data.TextureId
+                mesh.Scale = data.Scale or Vector3.new(1, 1, 1)
+                mesh.Parent = rightLeg
+            end
         end
     end
 end
@@ -3771,6 +4255,21 @@ UpdateKorbloxHeadless = function(char)
     SaveOriginalMeshes(char)
     if config.optim.korblox then ApplyKorbloxMesh(char) else RestoreOriginalMeshes(char) end
     if config.optim.headless then ApplyHeadlessMesh(char) else RestoreHead(char) end
+    WatchKorbloxLeg(char)
+end
+
+local function RefreshKorbloxHeadlessSoon(char)
+    if not char then return end
+    for _, delay in ipairs({ 0.4, 1.0, 2.0, 3.0 }) do
+        task.delay(delay, function()
+            -- A re-injection must not let an older generation's delayed
+            -- refresh re-apply a stale Korblox/headless state.
+            if _G._417_gen ~= _configGen then return end
+            if LocalPlayer.Character ~= char then return end
+            if not char.Parent then return end
+            UpdateKorbloxHeadless(char)
+        end)
+    end
 end
 
 local function ResetKorbloxHeadless()
@@ -3781,8 +4280,11 @@ local function ResetKorbloxHeadless()
 end
 RegisterCleanup(ResetKorbloxHeadless)
 
-if LocalPlayer.Character then UpdateKorbloxHeadless(LocalPlayer.Character) end
-VMaxTrack(LocalPlayer.CharacterAdded:Connect(function(newChar)
+if LocalPlayer.Character then
+    UpdateKorbloxHeadless(LocalPlayer.Character)
+    RefreshKorbloxHeadlessSoon(LocalPlayer.Character)
+end
+GrimeraTrack(LocalPlayer.CharacterAdded:Connect(function(newChar)
     local store = GetPersistedCosmetics()
     for oldChar in pairs(PlayerCosmeticsCleanup) do
         if oldChar ~= newChar then
@@ -3790,68 +4292,59 @@ VMaxTrack(LocalPlayer.CharacterAdded:Connect(function(newChar)
             store[oldChar] = nil
         end
     end
-    task.delay(0.5, function() UpdateKorbloxHeadless(newChar) end)
-    VMaxTrack(newChar.Destroying:Connect(function()
+    RefreshKorbloxHeadlessSoon(newChar)
+    GrimeraTrack(newChar.Destroying:Connect(function()
         PlayerCosmeticsCleanup[newChar] = nil
         store[newChar] = nil
     end))
 end))
 
+-- Effects-only no-render: all parts, meshes, maps, decals, GUIs, sky and
+-- lighting stay fully loaded. It only disables short-lived visual effects that
+-- pile up during fast clashes (particles, beams, trails, lights, explosions).
 do
-    local Ignored_VFX = {
-        "BallEmit","Upgrade","Arch2","MaxHook","Wave","Totem","TotemRange",
-        "InfinityFX","maxTransmission","transmissionpart","Tornado","Barrier",
-        "GUARDIAN_DRAGON","DRAGON_POSITIONER","SpiritDeflect","Vanity",
-        "Platform","Swap","MaxBlink","dash","Summon","FinisherCameraRig",
-    }
-    local Ignored_VFX_Set = {}
-    for _, name in ipairs(Ignored_VFX) do Ignored_VFX_Set[name] = true end
-
-    local noRenderClasses = {
-        ParticleEmitter = true, Beam = true, Trail = true, Smoke = true, Fire = true, Sparkles = true,
-        PointLight = true, SpotLight = true, SurfaceLight = true,
-        Decal = true, Texture = true, SurfaceGui = true, BillboardGui = true,
-    }
-    local noRenderPartRoots = {
-        "Workspace.Spawn.Limited",
-        "Workspace.Spawn.ItemDuelsNPC",
-        "Workspace.Spawn.AFK",
-        "Workspace.Spawn.GroupCrate",
-        "Workspace.Spawn.Portal",
-        "Workspace.Spawn.ExplosionCratesSign",
-        "Workspace.Spawn.SwordCratesSign",
-        "Workspace.Spawn.MenuRings",
-        "Workspace.Spawn.Spinnyy",
-        "Workspace.Leaderboards",
-        "Workspace.Rhythm.Runtime.Map.Decoration",
-        "Workspace.Rhythm.Runtime.Map.Visuals",
-        "Workspace.Rhythm.Track",
-    }
-    local noRenderRootSet = {}
-    local noRenderRootsAt = 0
     local noRenderCache = _G._417_noRenderCache
     if not noRenderCache then
         noRenderCache = setmetatable({}, { __mode = "k" })
         _G._417_noRenderCache = noRenderCache
     end
-    local noRenderSweepConn = nil
-    local noRenderTagConn = nil
     local noRenderActive = false
+    local noRenderConn = nil
+    local noRenderLightingConn = nil
+    local noRenderEffectClasses = {
+        ParticleEmitter = true, Beam = true, Trail = true, Smoke = true, Fire = true, Sparkles = true,
+        PointLight = true, SpotLight = true, SurfaceLight = true,
+        Explosion = true,
+    }
 
-    local function rebuildNoRenderRoots()
-        noRenderRootsAt = os.clock()
-        table.clear(noRenderRootSet)
-        for _, path in ipairs(noRenderPartRoots) do
-            local node = workspace
-            for name in string.gmatch(path, "[^%.]+") do
-                if name ~= "Workspace" or node ~= workspace then
-                    node = node and node:FindFirstChild(name)
-                    if not node then break end
-                end
+    local function noRenderSave(inst, prop, value)
+        local props = noRenderCache[inst]
+        if not props then
+            props = {}
+            noRenderCache[inst] = props
+        end
+        if props[prop] == nil then
+            local ok, current = pcall(function() return inst[prop] end)
+            if not ok then return end
+            props[prop] = current
+        end
+        pcall(function() inst[prop] = value end)
+    end
+
+    local function noRenderSuppress(inst)
+        if not noRenderActive or not inst or not inst.Parent then return end
+        local class = inst.ClassName
+        if class == "ParticleEmitter" or class == "Beam" or class == "Trail"
+            or class == "Smoke" or class == "Fire" or class == "Sparkles" then
+            noRenderSave(inst, "Enabled", false)
+            if class == "ParticleEmitter" or class == "Beam" or class == "Trail" then
+                noRenderSave(inst, "Transparency", NumberSequence.new(1))
             end
-            if node then
-                noRenderRootSet[node] = true
-            end
+            if class == "ParticleEmitter" then pcall(function() inst:Clear() end) end
+        elseif class == "PointLight" or class == "SpotLight" or class == "SurfaceLight" then
+            noRenderSave(inst, "Enabled", false)
+        elseif class == "Explosion" then
+            noRenderSave(inst, "Visible", false)
         end
     end
 
@@ -3866,152 +4359,122 @@ do
         table.clear(noRenderCache)
     end
 
-    local function noRenderProtected(inst)
-        local node = inst
-        while node and node ~= workspace do
-            local name = node.Name
-            if Ignored_VFX_Set[name] then return true end
-            if name:find("PortalFor_", 1, true) or name:find("WaypointFor_", 1, true) then return true end
-            if node:IsA("Model") and Players:GetPlayerFromCharacter(node) then return true end
-            node = node.Parent
-        end
-        if inst:IsDescendantOf(BallsFolder) then return true end
-        if cachedTrainingBalls and inst:IsDescendantOf(cachedTrainingBalls) then return true end
-        return false
-    end
-
-    local function noRenderSave(inst, prop, value)
-        local props = noRenderCache[inst]
-        if not props then
-            props = {}
-            noRenderCache[inst] = props
-        end
-        if props[prop] == nil then
-            props[prop] = inst[prop]
-        end
-        pcall(function() inst[prop] = value end)
-    end
-
-    local function noRenderSuppressVfx(inst)
-        local className = inst.ClassName
-        if not noRenderClasses[className] then return end
-        if className == "ParticleEmitter" or className == "Beam" or className == "Trail"
-            or className == "Smoke" or className == "Fire" or className == "Sparkles" then
-            noRenderSave(inst, "Enabled", false)
-            if className == "ParticleEmitter" or className == "Beam" or className == "Trail" then
-                noRenderSave(inst, "Transparency", NumberSequence.new(1))
-            end
-            if className == "ParticleEmitter" then pcall(function() inst:Clear() end) end
-        elseif className == "PointLight" or className == "SpotLight" or className == "SurfaceLight" then
-            noRenderSave(inst, "Enabled", false)
-        elseif className == "Decal" or className == "Texture" then
-            noRenderSave(inst, "Transparency", 1)
-        elseif className == "SurfaceGui" or className == "BillboardGui" then
-            noRenderSave(inst, "Enabled", false)
-        end
-    end
-
-    local function noRenderHidePart(inst)
-        local node = inst
-        while node and node ~= workspace do
-            if noRenderRootSet[node] then
-                noRenderSave(inst, "LocalTransparencyModifier", 1)
-                return
-            end
-            if node:HasTag("ParryFX") then
-                noRenderSave(inst, "LocalTransparencyModifier", 1)
-                return
-            end
-            node = node.Parent
-        end
-        if RuntimeFolder and inst:IsDescendantOf(RuntimeFolder) and not noRenderProtected(inst) then
-            noRenderSave(inst, "LocalTransparencyModifier", 1)
-        end
-    end
-
-    local function noRenderIsParryFx(inst)
-        local node = inst
-        while node and node ~= workspace do
-            if node:HasTag("ParryFX") then return true end
-            node = node.Parent
-        end
-        return false
-    end
-
-    local function noRenderHideTaggedFx(root)
-        if not noRenderActive then return end
-        if root:IsA("BasePart") then
-            noRenderSave(root, "LocalTransparencyModifier", 1)
-        end
-        for _, descendant in ipairs(root:GetDescendants()) do
-            if descendant:IsA("BasePart") then
-                noRenderSave(descendant, "LocalTransparencyModifier", 1)
-            else
-                noRenderSuppressVfx(descendant)
-            end
-        end
-    end
-
-    local function noRenderApply(inst)
-        if not noRenderActive then return end
-        if inst:IsA("BasePart") then
-            noRenderHidePart(inst)
-            return
-        end
-        if not noRenderClasses[inst.ClassName] then return end
-        if not noRenderIsParryFx(inst) and noRenderProtected(inst) then return end
-        noRenderSuppressVfx(inst)
-    end
-
-    local function noRenderEnsureClientFX()
-        pcall(function()
-            local fx = LocalPlayer:FindFirstChild("PlayerScripts")
-                and LocalPlayer.PlayerScripts:FindFirstChild("EffectScripts")
-                and LocalPlayer.PlayerScripts.EffectScripts:FindFirstChild("ClientFX")
-            if fx and fx.Disabled then fx.Disabled = false end
-        end)
-    end
-
     StartNoRender = function()
         if noRenderActive then return end
         noRenderActive = true
-        rebuildNoRenderRoots()
-        -- ClientFX stays enabled on purpose: it owns the game's parry sound
-        -- handlers. Visual FX are suppressed by the sweep below instead.
-        noRenderEnsureClientFX()
         for _, inst in ipairs(workspace:GetDescendants()) do
-            noRenderApply(inst)
-        end
-        noRenderSweepConn = VMaxTrack(workspace.DescendantAdded:Connect(function(inst)
-            if not noRenderActive then return end
-            if inst.Parent == workspace or os.clock() - noRenderRootsAt > 1 then
-                rebuildNoRenderRoots()
+            if noRenderEffectClasses[inst.ClassName] then
+                noRenderSuppress(inst)
             end
-            noRenderApply(inst)
-        end))
-
-        local collectionService = game:GetService("CollectionService")
-        for _, tagged in ipairs(collectionService:GetTagged("ParryFX")) do
-            noRenderHideTaggedFx(tagged)
         end
-        noRenderTagConn = VMaxTrack(collectionService:GetInstanceAddedSignal("ParryFX"):Connect(noRenderHideTaggedFx))
+        local lighting = game:GetService("Lighting")
+        for _, inst in ipairs(lighting:GetDescendants()) do
+            if noRenderEffectClasses[inst.ClassName] then
+                noRenderSuppress(inst)
+            end
+        end
+        noRenderConn = GrimeraTrack(workspace.DescendantAdded:Connect(function(inst)
+            if not noRenderActive then return end
+            if noRenderEffectClasses[inst.ClassName] then
+                noRenderSuppress(inst)
+            end
+        end))
+        noRenderLightingConn = GrimeraTrack(lighting.DescendantAdded:Connect(function(inst)
+            if not noRenderActive then return end
+            if noRenderEffectClasses[inst.ClassName] then
+                noRenderSuppress(inst)
+            end
+        end))
     end
 
     StopNoRender = function()
         if not noRenderActive then return end
         noRenderActive = false
-        if noRenderSweepConn then noRenderSweepConn:Disconnect() noRenderSweepConn = nil end
-        if noRenderTagConn then noRenderTagConn:Disconnect() noRenderTagConn = nil end
+        if noRenderConn then noRenderConn:Disconnect() noRenderConn = nil end
+        if noRenderLightingConn then noRenderLightingConn:Disconnect() noRenderLightingConn = nil end
         noRenderRestore()
-        noRenderEnsureClientFX()
     end
 
-    -- Older builds disabled ClientFX for no-render; make sure the game's
-    -- sound handlers are live again even before no-render is toggled.
-    noRenderEnsureClientFX()
+    local function setNoRender(value)
+        if value then
+            StartNoRender()
+        else
+            StopNoRender()
+        end
+    end
+    _G._417_setNoRender = setNoRender
 
     RegisterCleanup(function()
         if noRenderActive then pcall(StopNoRender) end
+        if _G._417_setNoRender == setNoRender then _G._417_setNoRender = nil end
+    end)
+end
+
+-- The game attaches a large HardcodedJuggernautUI mecha badge above every
+-- player. Remove it everywhere and keep it gone across spawns/respawns,
+-- including when the game names the instance after parenting it.
+do
+    local JUGGERNAUT_UI_NAME = "HardcodedJuggernautUI"
+    local function stripJuggernaut(root)
+        if not root then return end
+        local direct = root:FindFirstChild(JUGGERNAUT_UI_NAME)
+        if direct then pcall(function() direct:Destroy() end) end
+        for _, d in ipairs(root:GetDescendants()) do
+            if d.Name == JUGGERNAUT_UI_NAME then
+                pcall(function() d:Destroy() end)
+            end
+        end
+    end
+    local function watchFolder(folder)
+        if not folder then return end
+        for _, child in ipairs(folder:GetChildren()) do
+            stripJuggernaut(child)
+        end
+        GrimeraTrack(folder.ChildAdded:Connect(function(child)
+            stripJuggernaut(child)
+        end))
+    end
+    for _, folderName in ipairs({ "Alive", "Dead" }) do
+        watchFolder(workspace:FindFirstChild(folderName))
+    end
+    GrimeraTrack(workspace.ChildAdded:Connect(function(child)
+        if child.Name == "Alive" or child.Name == "Dead" then
+            watchFolder(child)
+        end
+    end))
+    GrimeraTrack(workspace.DescendantAdded:Connect(function(inst)
+        if inst.Name == JUGGERNAUT_UI_NAME then
+            pcall(function() inst:Destroy() end)
+        end
+    end))
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player.Character then stripJuggernaut(player.Character) end
+        GrimeraTrack(player.CharacterAdded:Connect(function(char)
+            stripJuggernaut(char)
+        end))
+    end
+    GrimeraTrack(Players.PlayerAdded:Connect(function(player)
+        if player.Character then stripJuggernaut(player.Character) end
+        GrimeraTrack(player.CharacterAdded:Connect(function(char)
+            stripJuggernaut(char)
+        end))
+    end))
+    task.spawn(function()
+        local gen = _G._417_gen
+        while _G._417_gen == gen do
+            for _, player in ipairs(Players:GetPlayers()) do
+                if player.Character then stripJuggernaut(player.Character) end
+            end
+            for _, folderName in ipairs({ "Alive", "Dead" }) do
+                local folder = workspace:FindFirstChild(folderName)
+                if folder then
+                    for _, child in ipairs(folder:GetChildren()) do
+                        stripJuggernaut(child)
+                    end
+                end
+            end
+            task.wait(2)
+        end
     end)
 end
 
@@ -4111,48 +4574,52 @@ RegisterCleanup(function()
     _G._417_disabledEffectsCache = disabledEffectsCache
 end)
 
-local lagSpikeCooldown = 0
+-- Reacts to both slow frames and sudden ping jumps. It only scales the spam
+-- rate down smoothly; it never destroys runtime effects (the old version did,
+-- which could cause extra hitches), and it recovers without a hard snap back.
+local lagGuard = { cooldown = 0, strength = 0, frameAvg = 1 / 60, pingBase = 0 }
 AntiLagTick = function(dt)
-    if not config.optim.antiLag then return 1.0 end
-    if lagSpikeCooldown > 0 then
-        lagSpikeCooldown -= math.min(dt, 0.1)
+    if not config.optim.antiLag then
+        lagGuard.cooldown = 0
+        lagGuard.strength = 0
+        lagGuard.frameAvg = 1 / 60
+        lagGuard.pingBase = 0
+        return 1.0
     end
-    if dt > 0.042 then
-        lagSpikeCooldown = 0.35
-        pcall(function()
-            if RuntimeFolder then
-                local children = RuntimeFolder:GetChildren()
-                local overflow = #children - 16
-                if overflow > 0 then
-                    local limit = math.min(12, overflow)
-                    local removed = 0
-                    for i = 1, #children do
-                        if removed >= limit then break end
-                        local child = children[i]
-                        local keep = false
-                        pcall(function() keep = child:HasTag("ParryFX") end)
-                        if not keep then
-                            local hasSound = false
-                            pcall(function()
-                                hasSound = child:FindFirstChildWhichIsA("Sound", true) ~= nil
-                            end)
-                            if not hasSound then
-                                Debris:AddItem(child, 0)
-                                removed += 1
-                            end
-                        end
-                    end
-                end
-            end
-        end)
-        return 0.45
+    local frameDt = math.clamp(dt, 0, 0.25)
+    local frameWeight = frameDt > lagGuard.frameAvg and 0.35 or 0.06
+    lagGuard.frameAvg = lagGuard.frameAvg + (frameDt - lagGuard.frameAvg) * frameWeight
+
+    local ping = tonumber(Snapshot and Snapshot.ping) or 0
+    local pingSpike = false
+    if ping > 0 then
+        if lagGuard.pingBase <= 0 then
+            lagGuard.pingBase = ping
+        elseif ping > lagGuard.pingBase + 90 then
+            pingSpike = true
+            -- Let the baseline creep up slowly so a long spike still ends.
+            lagGuard.pingBase = lagGuard.pingBase + (ping - lagGuard.pingBase) * 0.02
+        else
+            lagGuard.pingBase = lagGuard.pingBase + (ping - lagGuard.pingBase) * 0.12
+        end
     end
-    return lagSpikeCooldown > 0 and 0.7 or 1.0
+
+    if frameDt > 0.05 or lagGuard.frameAvg > 0.042 or pingSpike then
+        lagGuard.cooldown = 0.4
+        lagGuard.strength = math.min(1, lagGuard.strength + 0.65)
+    elseif lagGuard.cooldown > 0 then
+        lagGuard.cooldown -= math.max(dt, 0)
+        lagGuard.strength = math.max(lagGuard.strength, 0.45)
+    else
+        lagGuard.strength = math.max(0, lagGuard.strength - math.max(dt, 0) * 1.8)
+    end
+
+    return 1 - 0.45 * lagGuard.strength
 end
 
 local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "VMax_spam_btn"
-ScreenGui:SetAttribute("VMaxGen", _configGen)
+ScreenGui.Name = "Grimera_spam_btn"
+ScreenGui:SetAttribute("GrimeraGen", _configGen)
 ScreenGui.ResetOnSpawn = false
 ScreenGui.IgnoreGuiInset = true
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Global
@@ -4161,7 +4628,7 @@ local coreGui = game:FindFirstChild("CoreGui")
 if coreGui then pcall(function() ScreenGui.Parent = coreGui end) end
 if not ScreenGui.Parent then ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui") end
 
-local _isTouchMobile = VMaxIsTouch
+local _isTouchMobile = GrimeraIsTouch
 local FIXED_MAIN_POS = _isTouchMobile and UDim2.new(0.5, -71, 0.22, 0) or UDim2.new(0.5, -160, 0.15, 0)
 local draggableState = setmetatable({}, { __mode = "k" })
 local dragLoopConn = nil
@@ -4193,14 +4660,14 @@ end
 
 local function startDragLoop()
     if dragLoopConn then return end
-    dragLoopConn = VMaxTrack(RunService.RenderStepped:Connect(dragStep))
+    dragLoopConn = GrimeraTrack(RunService.RenderStepped:Connect(dragStep))
 end
 
 MakeDraggable = function(frame, onDrag, dragSource, onTap)
     local source = dragSource or frame
     local state = { dragging = false, moved = false, target = nil, dragInput = nil, dragStart = nil, startPos = nil, onDrag = onDrag, onTap = onTap }
     draggableState[frame] = state
-    VMaxTrack(source.InputBegan:Connect(function(input)
+    GrimeraTrack(source.InputBegan:Connect(function(input)
         local inputType = input.UserInputType
         if inputType == Enum.UserInputType.MouseButton1 or inputType == Enum.UserInputType.Touch then
             state.dragging = true
@@ -4213,7 +4680,7 @@ MakeDraggable = function(frame, onDrag, dragSource, onTap)
     end))
 end
 
-VMaxTrack(UserInputService.InputChanged:Connect(function(input)
+GrimeraTrack(UserInputService.InputChanged:Connect(function(input)
     local inputType = input.UserInputType
     if inputType ~= Enum.UserInputType.MouseMovement and inputType ~= Enum.UserInputType.Touch then return end
     local position = input.Position
@@ -4235,7 +4702,7 @@ VMaxTrack(UserInputService.InputChanged:Connect(function(input)
     if updated then startDragLoop() end
 end))
 
-VMaxTrack(UserInputService.InputEnded:Connect(function(input)
+GrimeraTrack(UserInputService.InputEnded:Connect(function(input)
     local inputType = input.UserInputType
     if inputType ~= Enum.UserInputType.MouseButton1 and inputType ~= Enum.UserInputType.Touch then return end
     for _, state in pairs(draggableState) do
@@ -4329,8 +4796,8 @@ GetBallSpeed = function()
 end
 
 local SpeedGui = Instance.new("ScreenGui")
-SpeedGui.Name = "VMax_ball_speed"
-SpeedGui:SetAttribute("VMaxGen", _configGen)
+SpeedGui.Name = "Grimera_ball_speed"
+SpeedGui:SetAttribute("GrimeraGen", _configGen)
 SpeedGui.ResetOnSpawn = false
 SpeedGui.IgnoreGuiInset = true
 SpeedGui.ZIndexBehavior = Enum.ZIndexBehavior.Global
@@ -4533,8 +5000,8 @@ end
 MakeDraggable(SpeedFrame, CfgPos.saver("hud_speed_pos"))
 
 local PeptideGui = Instance.new("ScreenGui")
-PeptideGui.Name = "VMax_peptide_hud"
-PeptideGui:SetAttribute("VMaxGen", _configGen)
+PeptideGui.Name = "Grimera_peptide_hud"
+PeptideGui:SetAttribute("GrimeraGen", _configGen)
 PeptideGui.ResetOnSpawn = false
 PeptideGui.IgnoreGuiInset = true
 PeptideGui.ZIndexBehavior = Enum.ZIndexBehavior.Global
@@ -4816,7 +5283,7 @@ pcall(function()
     local net = require(ReplicatedStorage.Packages._Index["sleitnick_net@0.1.0"].net)
     for _, child in ipairs(net:GetChildren()) do
         if child:IsA("UnreliableRemoteEvent") and child.Name ~= "URE/ReplicateBallPosition" then
-            VMaxTrack(child.OnClientEvent:Connect(function(ball, pos)
+            GrimeraTrack(child.OnClientEvent:Connect(function(ball, pos)
                 if not ball or not ball.Parent then
                     if ball == Tracked_Ball then Tracked_Ball, Real_Ball_Position = nil, nil end
                     return
@@ -4878,7 +5345,7 @@ do
         local timeHash = {}
         local durations = {1.5, 1.25, 1, 0.75, 0.625}
         local signal = SignalLib.new()
-        VMaxTrack(signal:Connect(parryFunction))
+        GrimeraTrack(signal:Connect(parryFunction))
         local function capture(event, eventHash, eventKey, proof, duration, direction, targets, aim, flag)
             if eventHash == hash and type(eventKey) == "string" and type(proof) == "string"
                 and type(duration) == "number" and typeof(direction) == "CFrame"
@@ -5180,7 +5647,7 @@ _G._417_refreshSnapshotNow = function()
     Snapshot.cachedAt = 0
     RefreshSnapshot(os.clock())
 end
-VMaxTrack(RunService.PreSimulation:Connect(function() RefreshSnapshot(os.clock()) end))
+GrimeraTrack(RunService.PreSimulation:Connect(function() RefreshSnapshot(os.clock()) end))
 
 local cachedInClash = false
 local lastClashCheck = 0
@@ -5224,6 +5691,13 @@ function BallHelper.parry(forceNeutralNoCurve)
     if isInLobby() then
         if not hasBallAnywhere() then return end
     end
+    if config.animfix then
+        local now = os.clock()
+        if now - lastAnimTime >= ANIM_INTERVAL then
+            lastAnimTime = now
+            SpamParry_Animation()
+        end
+    end
     local useNeutral = forceNeutralNoCurve or (spamActive and IsInClash())
     local dirCFrame
     if useNeutral then
@@ -5236,7 +5710,7 @@ function BallHelper.parry(forceNeutralNoCurve)
 end
 
 end
-local spamCPS, resetPI, parryActive, parried_balls, SetAutoParry, ToggleAutoParryFromKeybind, VMaxFireAbility
+local spamCPS, resetPI, parryActive, parried_balls, SetAutoParry, ToggleAutoParryFromKeybind, GrimeraFireAbility
 do
 spamCPS = math.clamp((tonumber(config.spam_cps) or 480), 120, 2000)
 local SPAM_MAX_DT = 0.035
@@ -5292,7 +5766,7 @@ end
 
 local hudUpdateAcc = 0
 
-VMaxTrack(RunService.Heartbeat:Connect(function(dt)
+GrimeraTrack(RunService.Heartbeat:Connect(function(dt)
     StepVisualAnimations(dt)
 
     local safeDt = math.clamp(dt, 0, SPAM_MAX_DT)
@@ -5429,6 +5903,12 @@ end
 
 _G._417_getAcc = GetEffectiveAccuracyValue
 
+local function IsForcefieldShielded(character)
+    local root = character and character.PrimaryPart
+    if not root then return false end
+    return root:FindFirstChild("Shield") ~= nil or root:FindFirstChild("MaxShield") ~= nil
+end
+
 parryActive = false
 parried_balls = setmetatable({}, { __mode = "k" })
 local tracked_balls = setmetatable({}, { __mode = "k" })
@@ -5456,8 +5936,8 @@ end
 
 local FallbackAbilityNames = {
     phantom = "Phantom",
-    sof = "Sword Of Fire",
-    sing = "Sing",
+    sof = "Slashes Of Fury",
+    sing = "Singularity",
     inf = "Infinity",
     tsunami = "Tsunami",
     fracture = "Fracture",
@@ -5480,17 +5960,17 @@ local FallbackAbilityNames = {
     quantumarena = "Quantum Arena",
 }
 
-local function VMaxNormalizeAbility(s2)
+local function GrimeraNormalizeAbility(s2)
     return tostring(s2 or ""):lower():gsub("[^%a]", "")
 end
 
 local FallbackAbilitySet = {}
 for short, full in pairs(FallbackAbilityNames) do
     FallbackAbilitySet[short] = true
-    FallbackAbilitySet[VMaxNormalizeAbility(full)] = true
+    FallbackAbilitySet[GrimeraNormalizeAbility(full)] = true
 end
 
-local function VMaxEquippedAbilityName()
+local function GrimeraEquippedAbilityName()
     local ability = LocalPlayer:GetAttribute("CurrentlyEquippedAbility")
     if not ability or ability == "" then
         ability = LocalPlayer:GetAttribute("EquippedAbility")
@@ -5499,15 +5979,15 @@ local function VMaxEquippedAbilityName()
 end
 
 local function MyEquippedAbilityQualifies()
-    local ability = VMaxEquippedAbilityName()
+    local ability = GrimeraEquippedAbilityName()
     if not ability or ability == "" then return false end
-    return FallbackAbilitySet[VMaxNormalizeAbility(ability)] == true
+    return FallbackAbilitySet[GrimeraNormalizeAbility(ability)] == true
 end
 
 local ABILITY_READY_MARGIN = 0.35
 local lastAbilityFire = 0
 local abilityFireSanitized = nil
-VMaxFireAbility = function()
+GrimeraFireAbility = function()
     if os.clock() - lastAbilityFire < 1 then return false end
     if not is_player_alive_and_in_alive() then return false end
     if not workspace:GetAttribute("GameActive") then return false end
@@ -5589,7 +6069,7 @@ _G._417_cdGuard.tryFallback = function(ball)
     if cd.handledBall == ball and now - cd.handledAt < 2 then return false end
     local lastSuccess = _G._417_parrySuccessAt
     if lastSuccess and now - lastSuccess < FALLBACK_SUCCESS_HOLD then return false end
-    if not VMaxFireAbility() then return false end
+    if not GrimeraFireAbility() then return false end
     cd.lastFallbackAt = now
     cd.failedAt = 0
     cd.handledBall = ball
@@ -5608,6 +6088,12 @@ local function onAutoParryHeartbeat()
     if not is_player_alive_and_in_alive() then return end
     local char = LocalPlayer.Character
     if not char or not char.PrimaryPart then return end
+    -- Forcefield makes parrying pointless: pause AP fully, then resume the instant the shield drops.
+    if IsForcefieldShielded(char) then
+        parryActive = false
+        if cd then cd.failedAt = 0 end
+        return
+    end
 
     local realBall = collectRealBallsInto(_reusableBalls)
     if #_reusableBalls == 0 then return end
@@ -5639,13 +6125,13 @@ local function onAutoParryHeartbeat()
             ballPrevTime[ball] = nowT
             if not tracked_balls[ball] then
                 tracked_balls[ball] = true
-                VMaxTrack(ball:GetAttributeChangedSignal("target"):Connect(function()
+                GrimeraTrack(ball:GetAttributeChangedSignal("target"):Connect(function()
                     parried_balls[ball] = nil
                     parryAttemptAt[ball] = nil
                     ballAccRoll[ball] = nil
                     parryActive = false
                 end))
-                VMaxTrack(ball.Destroying:Connect(function()
+                GrimeraTrack(ball.Destroying:Connect(function()
                     parried_balls[ball] = nil
                     parryAttemptAt[ball] = nil
                     ballAccRoll[ball] = nil
@@ -5763,7 +6249,7 @@ SetAutoParry = function(enabled, skipUiSync)
 
     if shouldRun then
         if not Connections.auto_parry then
-            Connections.auto_parry = VMaxTrack(RunService.PreSimulation:Connect(onAutoParryHeartbeat))
+            Connections.auto_parry = GrimeraTrack(RunService.PreSimulation:Connect(onAutoParryHeartbeat))
         end
     else
         if Connections.auto_parry then
@@ -5820,7 +6306,7 @@ local function ApplyAvatar(character, userId, attributeName, suppressHat)
     if not character or not userId then return end
     local humanoid = character:FindFirstChildOfClass("Humanoid")
     if not humanoid then return end
-    local attrName = attributeName or "VMaxApplied"
+    local attrName = attributeName or "GrimeraApplied"
     if character:GetAttribute(attrName) == userId then return end
     character:SetAttribute(attrName, userId)
     local ok, desc = pcall(function() return Players:GetHumanoidDescriptionFromUserId(userId) end)
@@ -5900,13 +6386,13 @@ EnableAvatarSpoofer = function(userId)
         end
     end)
     if AvatarSpooferState.connAdded then AvatarSpooferState.connAdded:Disconnect() end
-    AvatarSpooferState.connAdded = VMaxTrack(LocalPlayer.CharacterAdded:Connect(function(c)
+    AvatarSpooferState.connAdded = GrimeraTrack(LocalPlayer.CharacterAdded:Connect(function(c)
         task.wait(0.5)
         if AvatarSpooferState.userId then ApplyAvatar(c, AvatarSpooferState.userId) end
     end))
     if AvatarSpooferState.connKillFeed then AvatarSpooferState.connKillFeed:Disconnect() end
     pcall(function()
-        AvatarSpooferState.connKillFeed = VMaxTrack(LocalPlayer.PlayerGui.KillFeed.Frame.ChildAdded:Connect(function(child)
+        AvatarSpooferState.connKillFeed = GrimeraTrack(LocalPlayer.PlayerGui.KillFeed.Frame.ChildAdded:Connect(function(child)
             local holder = child:FindFirstChild("Holder")
             if holder and holder:FindFirstChild("Left") then
                 local vec = holder.Left:FindFirstChild("Vector")
@@ -5931,7 +6417,7 @@ DisableAvatarSpoofer = function(immediate)
     if wasEnabled then
         local char = LocalPlayer.Character
         if char then
-            char:SetAttribute("VMaxApplied", nil)
+            char:SetAttribute("GrimeraApplied", nil)
             if immediate then
                 pcall(ApplyAvatar, char, LocalPlayer.UserId)
             else
@@ -5962,14 +6448,14 @@ local OthersAvatar = {
 local function applyToCharacter(char, userId)
     if not char or not userId or not char.Parent then return end
     pcall(function()
-        _G._417_applyAvatarCore(char, userId, "VMaxOtherApplied", true)
+        _G._417_applyAvatarCore(char, userId, "GrimeraOtherApplied", true)
     end)
 end
 
 local function watchPlayer(player)
     if not player or player == LocalPlayer then return end
     if not OthersAvatar.playerConns[player] then
-        OthersAvatar.playerConns[player] = VMaxTrack(player.CharacterAdded:Connect(function(char)
+        OthersAvatar.playerConns[player] = GrimeraTrack(player.CharacterAdded:Connect(function(char)
             task.wait(0.5)
             if OthersAvatar.enabled and OthersAvatar.userId then
                 applyToCharacter(char, OthersAvatar.userId)
@@ -6000,16 +6486,16 @@ local function restoreAll()
     for _, player in ipairs(Players:GetPlayers()) do
         if player ~= LocalPlayer and player.Character then
             local char = player.Character
-            if char:GetAttribute("VMaxOtherApplied") then
-                char:SetAttribute("VMaxOtherApplied", nil)
+            if char:GetAttribute("GrimeraOtherApplied") then
+                char:SetAttribute("GrimeraOtherApplied", nil)
                 task.spawn(function()
                     task.wait(0.05)
                     if char.Parent and OthersAvatar.token == token and not OthersAvatar.enabled
                         and (_G._417_othersAvatarEpoch or 0) == epoch then
                         pcall(function()
-                            _G._417_applyAvatarCore(char, player.UserId, "VMaxOtherApplied", true)
+                            _G._417_applyAvatarCore(char, player.UserId, "GrimeraOtherApplied", true)
                         end)
-                        char:SetAttribute("VMaxOtherApplied", nil)
+                        char:SetAttribute("GrimeraOtherApplied", nil)
                     end
                 end)
             end
@@ -6041,7 +6527,7 @@ local function bindKillFeed()
         if not kf then return end
         local frame = kf:FindFirstChild("Frame")
         if not frame then return end
-        OthersAvatar.connKillFeed = VMaxTrack(frame.ChildAdded:Connect(applyKillFeed))
+        OthersAvatar.connKillFeed = GrimeraTrack(frame.ChildAdded:Connect(applyKillFeed))
     end)
 end
 
@@ -6057,7 +6543,7 @@ EnableOthersAvatarSpoofer = function(userId)
         pcall(function() OthersAvatar.connAdded:Disconnect() end)
         OthersAvatar.connAdded = nil
     end
-    OthersAvatar.connAdded = VMaxTrack(Players.PlayerAdded:Connect(watchPlayer))
+    OthersAvatar.connAdded = GrimeraTrack(Players.PlayerAdded:Connect(watchPlayer))
     for _, player in ipairs(Players:GetPlayers()) do
         watchPlayer(player)
     end
@@ -6148,9 +6634,9 @@ do
         local node = obj
         while node do
             local name = node.Name
-            if name == "Iris_Window" or name == "VMax_Notifications" or name == "VMax_Error"
-                or name == "VMax_KeySystem" or name == "VMax_spam_btn"
-                or name == "VMax_ball_speed" or name == "VMax_peptide_hud" or name == "VMax_mobile_toggle" then
+            if name == "Iris_Window" or name == "Grimera_Notifications" or name == "Grimera_Error"
+                or name == "Grimera_KeySystem" or name == "Grimera_spam_btn"
+                or name == "Grimera_ball_speed" or name == "Grimera_peptide_hud" or name == "Grimera_mobile_toggle" then
                 return true
             end
             node = node.Parent
@@ -6377,7 +6863,7 @@ do
         end
         pcall(function() hum.DisplayName = UserSpoof.othersName end)
         if not UserSpoof.otherHumConns[hum] then
-            UserSpoof.otherHumConns[hum] = VMaxTrack(hum:GetPropertyChangedSignal("DisplayName"):Connect(function()
+            UserSpoof.otherHumConns[hum] = GrimeraTrack(hum:GetPropertyChangedSignal("DisplayName"):Connect(function()
                 if UserSpoof.othersEnabled and hum.DisplayName ~= UserSpoof.othersName then
                     pcall(function() hum.DisplayName = UserSpoof.othersName end)
                 end
@@ -6398,14 +6884,14 @@ do
                 watchLabel(obj, true)
             end
         end
-        conns[#conns + 1] = VMaxTrack(char.DescendantAdded:Connect(function(obj)
+        conns[#conns + 1] = GrimeraTrack(char.DescendantAdded:Connect(function(obj)
             if obj:IsA("Humanoid") then
                 applyOtherHumanoid(obj)
             else
                 watchLabel(obj, true)
             end
         end))
-        conns[#conns + 1] = VMaxTrack(char.Destroying:Connect(function()
+        conns[#conns + 1] = GrimeraTrack(char.Destroying:Connect(function()
             for _, conn in ipairs(conns) do
                 pcall(function() conn:Disconnect() end)
             end
@@ -6429,7 +6915,7 @@ do
         end
         if not UserSpoof.othersEnabled then return end
         if not UserSpoof.playerConns[player] then
-            UserSpoof.playerConns[player] = VMaxTrack(player.CharacterAdded:Connect(function(char)
+            UserSpoof.playerConns[player] = GrimeraTrack(player.CharacterAdded:Connect(function(char)
                 task.wait(0.1)
                 if UserSpoof.othersEnabled then
                     applyOtherCharacter(player, char)
@@ -6518,11 +7004,11 @@ do
         end
         if UserSpoof.coreGui then connectRoot(UserSpoof.coreGui, true) end
         connectWorkspaceRoots()
-        UserSpoof.characterAddedConn = VMaxTrack(LocalPlayer.CharacterAdded:Connect(function(char)
+        UserSpoof.characterAddedConn = GrimeraTrack(LocalPlayer.CharacterAdded:Connect(function(char)
             task.wait(0.1)
             if UserSpoof.enabled then applyCharacter(char) end
         end))
-        UserSpoof.playerAddedConn = VMaxTrack(Players.PlayerAdded:Connect(function(player)
+        UserSpoof.playerAddedConn = GrimeraTrack(Players.PlayerAdded:Connect(function(player)
             addOtherPlayer(player)
         end))
         for _, player in ipairs(Players:GetPlayers()) do
@@ -6773,7 +7259,7 @@ local function CreateAbilityBillboard(player, character)
     end
     if existing and existing.gui then existing.gui:Destroy() end
     local bb = Instance.new("BillboardGui")
-    bb.Name = "VMax_AbilityESP"
+    bb.Name = "Grimera_AbilityESP"
     bb.Adornee = head
     bb.Size = UDim2.new(0, 320, 0, 26)
     bb.StudsOffset = Vector3.new(0, 3, 0)
@@ -6958,7 +7444,7 @@ AbilityESP_Enable = function()
     end
     if AbilityESP.connAdded then AbilityESP.connAdded:Disconnect() AbilityESP.connAdded = nil end
     if AbilityESP.updateConn then AbilityESP.updateConn:Disconnect() end
-    AbilityESP.updateConn = VMaxTrack(RunService.Heartbeat:Connect(function()
+    AbilityESP.updateConn = GrimeraTrack(RunService.Heartbeat:Connect(function()
         if not AbilityESP.enabled then return end
         local now = os.clock()
         if now - AbilityESP.lastUpdate < 0.10 then return end
@@ -6982,7 +7468,7 @@ AbilityESP_Disable = function()
     end
 end
 
-VMaxTrack(Players.PlayerRemoving:Connect(function(player)
+GrimeraTrack(Players.PlayerRemoving:Connect(function(player)
     if AbilityESP.billboards[player] then
         if AbilityESP.billboards[player].gui then AbilityESP.billboards[player].gui:Destroy() end
         AbilityESP.billboards[player] = nil
@@ -6990,32 +7476,32 @@ VMaxTrack(Players.PlayerRemoving:Connect(function(player)
 end))
 end
 
-local VMaxCurveOptions = { "camera", "dot", "backwards", "up", "down" }
-local VMaxAimTargetOptions = { "mouse", "camera" }
-local VMaxClashCurveOptions = { "neutral", "dot" }
-local VMaxKeybindCapture = nil
-local VMaxKeybindActiveState = nil
+local GrimeraCurveOptions = { "camera", "dot", "backwards", "up", "down" }
+local GrimeraAimTargetOptions = { "mouse", "camera" }
+local GrimeraClashCurveOptions = { "neutral", "dot" }
+local GrimeraKeybindCapture = nil
+local GrimeraKeybindActiveState = nil
 
-local function VMaxBeginKeybindCapture(state, callback)
-    if VMaxKeybindActiveState and VMaxKeybindActiveState ~= state then
-        VMaxKeybindActiveState:set(false)
+local function GrimeraBeginKeybindCapture(state, callback)
+    if GrimeraKeybindActiveState and GrimeraKeybindActiveState ~= state then
+        GrimeraKeybindActiveState:set(false)
     end
-    VMaxKeybindActiveState = state
+    GrimeraKeybindActiveState = state
     state:set(true)
-    VMaxKeybindCapture = function(keyName)
+    GrimeraKeybindCapture = function(keyName)
         state:set(false)
-        VMaxKeybindActiveState = nil
+        GrimeraKeybindActiveState = nil
         if keyName ~= "Escape" then
             callback(keyName)
         end
     end
 end
 
-_G._417_input_conn = VMaxTrack(UserInputService.InputBegan:Connect(function(input, gameProcessed)
-    if VMaxKeybindCapture then
+_G._417_input_conn = GrimeraTrack(UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if GrimeraKeybindCapture then
         if input.UserInputType == Enum.UserInputType.Keyboard then
-            local callback = VMaxKeybindCapture
-            VMaxKeybindCapture = nil
+            local callback = GrimeraKeybindCapture
+            GrimeraKeybindCapture = nil
             callback(input.KeyCode.Name)
         end
         return
@@ -7033,7 +7519,7 @@ _G._417_input_conn = VMaxTrack(UserInputService.InputBegan:Connect(function(inpu
     end
 end))
 
-local function VMaxToggle(label, tbl, key, onChange, writeTable, saveNow)
+local function GrimeraToggle(label, tbl, key, onChange, writeTable, saveNow)
     local state = Iris.TableState(tbl, key, function(value)
         if writeTable ~= false then
             tbl[key] = value
@@ -7048,7 +7534,7 @@ local function VMaxToggle(label, tbl, key, onChange, writeTable, saveNow)
     return state
 end
 
-local function VMaxInput(label, hint, tbl, key, onChange, writeTable, saveNow)
+local function GrimeraInput(label, hint, tbl, key, onChange, writeTable, saveNow)
     local state = Iris.TableState(tbl, key, function(value)
         value = tostring(value or "")
         if writeTable ~= false then
@@ -7063,16 +7549,16 @@ local function VMaxInput(label, hint, tbl, key, onChange, writeTable, saveNow)
     Iris.InputText({ label, hint }, { text = state })
 end
 
-local function VMaxSpoofToggle(label, tbl, key, onChange, writeTable)
-    return VMaxToggle(label, tbl, key, onChange, writeTable, true)
+local function GrimeraSpoofToggle(label, tbl, key, onChange, writeTable)
+    return GrimeraToggle(label, tbl, key, onChange, writeTable, true)
 end
 
-local function VMaxSpoofInput(label, hint, tbl, key, onChange, writeTable)
-    return VMaxInput(label, hint, tbl, key, onChange, writeTable, true)
+local function GrimeraSpoofInput(label, hint, tbl, key, onChange, writeTable)
+    return GrimeraInput(label, hint, tbl, key, onChange, writeTable, true)
 end
 
-local function VMaxKeybind(label, currentKey, onChanged)
-    if VMaxIsTouch then
+local function GrimeraKeybind(label, currentKey, onChanged)
+    if GrimeraIsTouch then
         local keyState = Iris.State(tostring(currentKey or ""))
         Iris.InputText({ label, "key name" }, { text = keyState })
         if keyState:changed() then
@@ -7110,17 +7596,17 @@ local function VMaxKeybind(label, currentKey, onChanged)
         text = label .. "   press a key..."
     end
     if Iris.Button({ text }).clicked() then
-        VMaxBeginKeybindCapture(listening, function(newKey)
+        GrimeraBeginKeybindCapture(listening, function(newKey)
             onChanged(newKey)
         end)
     end
 end
 
-function BuildVMaxUI()
+function BuildGrimeraUI()
     local viewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
-    local margin = VMaxIsTouch and 8 or 16
+    local margin = GrimeraIsTouch and 8 or 16
     local topInset = 0
-    if VMaxIsTouch then
+    if GrimeraIsTouch then
         pcall(function()
             topInset = game:GetService("GuiService"):GetGuiInset().Y
         end)
@@ -7128,7 +7614,7 @@ function BuildVMaxUI()
     local maxWidth = math.max(240, viewport.X - margin * 2)
     local maxHeight = math.max(200, viewport.Y - margin * 2)
     local targetWidth = math.min(430, maxWidth)
-    local targetHeight = math.clamp(viewport.Y * (VMaxIsTouch and 0.72 or 0.55), 320, 520)
+    local targetHeight = math.clamp(viewport.Y * (GrimeraIsTouch and 0.72 or 0.55), 320, 520)
     targetHeight = math.min(targetHeight, maxHeight)
     local savedSize = CfgPos.decVec2(config.window_size)
     local initWidth = targetWidth
@@ -7143,8 +7629,8 @@ function BuildVMaxUI()
     )
     local windowSize = Iris.State(Vector2.new(initWidth, initHeight))
     local windowPos = Iris.State(CfgPos.decVec2(config.window_pos, defaultPos))
-    if not windowSize.__vmaxBound then
-        windowSize.__vmaxBound = true
+    if not windowSize.__grimeraBound then
+        windowSize.__grimeraBound = true
         windowSize:onChange(function(value)
             local encoded = CfgPos.encVec2(value)
             if encoded then
@@ -7153,8 +7639,8 @@ function BuildVMaxUI()
             end
         end)
     end
-    if not windowPos.__vmaxBound then
-        windowPos.__vmaxBound = true
+    if not windowPos.__grimeraBound then
+        windowPos.__grimeraBound = true
         windowPos:onChange(function(value)
             local encoded = CfgPos.encVec2(value)
             if encoded then
@@ -7166,14 +7652,14 @@ function BuildVMaxUI()
     _G._417_windowSize = windowSize
     _G._417_windowPos = windowPos
 
-    local window = Iris.Window({ "v-max xtreme red" }, { size = windowSize, position = windowPos })
+    local window = Iris.Window({ "grimera" }, { size = windowSize, position = windowPos })
     if window and window.Instance then
         local windowInstance = window.Instance
         _G._417_window = windowInstance
         _G._417_windowWidget = window
         if _G._417_windowSetupInstance ~= windowInstance then
             _G._417_windowSetupInstance = windowInstance
-            pcall(VMaxSweepStaleUi, _configGen)
+            pcall(GrimeraSweepStaleUi, _configGen)
             -- Iris mutates state.value directly while dragging/resizing, so onChange does not fire for those; poll the live state and persist real changes.
             task.spawn(function()
                 local gen = _G._417_gen
@@ -7202,7 +7688,7 @@ function BuildVMaxUI()
                     task.wait(0.4)
                 end
             end)
-            if VMaxIsTouch then
+            if GrimeraIsTouch then
                 local container = windowInstance:FindFirstChild("WindowContainer", true)
                 if container and container:IsA("ScrollingFrame") then
                     container.ScrollingDirection = Enum.ScrollingDirection.Y
@@ -7210,9 +7696,9 @@ function BuildVMaxUI()
             end
         end
     end
-    VMaxApplyIrisBackground(window)
+    GrimeraApplyIrisBackground(window)
 
-    local function VMaxSliderBox(label, state, minValue, maxValue, format)
+    local function GrimeraSliderBox(label, state, minValue, maxValue, format)
         Iris.SameLine({ 4 })
             local slider = Iris.SliderNum({ label, 1, minValue, maxValue, format }, { number = state })
             local box = Iris.InputNum({ "", 1, minValue, maxValue, format, true }, { number = state })
@@ -7235,22 +7721,22 @@ function BuildVMaxUI()
 
     Iris.TabBar()
 
-    Iris.Tab({ "v-ap" })
+    Iris.Tab({ "ap" })
         Iris.SeparatorText({ "auto parry" })
-        local apToggleState = VMaxToggle("ap", config, "auto_parry", function(value)
+        local apToggleState = GrimeraToggle("ap", config, "auto_parry", function(value)
             SetAutoParry(value, true)
         end, false)
         _G._417_apToggleState = apToggleState
-        VMaxToggle("mobile button", config, "show_ap", function(value)
+        GrimeraToggle("mobile button", config, "show_ap", function(value)
             if _G._417_setAPVisible then _G._417_setAPVisible(value) end
         end)
-        VMaxKeybind("ap keybind", config.auto_parry_keybind, function(newKey)
+        GrimeraKeybind("ap keybind", config.auto_parry_keybind, function(newKey)
             config.auto_parry_keybind = newKey
             SaveConfig(false)
         end)
 
         Iris.SeparatorText({ "cooldown protection" })
-        VMaxToggle("cd prot", config, "cooldown_protection", function(value)
+        GrimeraToggle("cd prot", config, "cooldown_protection", function(value)
             config.cooldown_protection = value
             SetAutoParry(config.auto_parry, true)
         end)
@@ -7261,9 +7747,9 @@ function BuildVMaxUI()
             SaveConfig(false)
             return true
         end)
-        VMaxSliderBox("accuracy", accuracyState, 1, 100, "%d%%")
+        GrimeraSliderBox("accuracy", accuracyState, 1, 100, "%d%%")
 
-        VMaxToggle("random accuracy", config, "random_accuracy_35_75", function()
+        GrimeraToggle("random accuracy", config, "random_accuracy_35_75", function()
             if _G._417_resetAccRolls then _G._417_resetAccRolls() end
         end)
 
@@ -7279,7 +7765,7 @@ function BuildVMaxUI()
             SaveConfig(false)
             return true
         end)
-        VMaxSliderBox("random min", randomMinState, 1, 100, "%d%%")
+        GrimeraSliderBox("random min", randomMinState, 1, 100, "%d%%")
 
         randomMaxState = Iris.TableState(config, "random_accuracy_max", function(value)
             local v = math.clamp(math.floor(tonumber(value) or 75), 1, 100)
@@ -7292,11 +7778,11 @@ function BuildVMaxUI()
             SaveConfig(false)
             return true
         end)
-        VMaxSliderBox("random max", randomMaxState, 1, 100, "%d%%")
+        GrimeraSliderBox("random max", randomMaxState, 1, 100, "%d%%")
 
         local curveState = Iris.State(config.curve_method or "camera")
-        if not curveState.__vmaxBound then
-            curveState.__vmaxBound = true
+        if not curveState.__grimeraBound then
+            curveState.__grimeraBound = true
             curveState:onChange(function(value)
                 local name = tostring(value)
                 if name ~= "" then
@@ -7306,14 +7792,14 @@ function BuildVMaxUI()
             end)
         end
         Iris.Combo({ "curve" }, { index = curveState })
-            for _, name in ipairs(VMaxCurveOptions) do
+            for _, name in ipairs(GrimeraCurveOptions) do
                 Iris.Selectable({ name, name }, { index = curveState })
             end
         Iris.End()
 
         local aimTargetState = Iris.State(config.aim_targeting or "mouse")
-        if not aimTargetState.__vmaxBound then
-            aimTargetState.__vmaxBound = true
+        if not aimTargetState.__grimeraBound then
+            aimTargetState.__grimeraBound = true
             aimTargetState:onChange(function(value)
                 local name = tostring(value)
                 if name ~= "" then
@@ -7323,12 +7809,12 @@ function BuildVMaxUI()
             end)
         end
         Iris.Combo({ "target" }, { index = aimTargetState })
-            for _, name in ipairs(VMaxAimTargetOptions) do
+            for _, name in ipairs(GrimeraAimTargetOptions) do
                 Iris.Selectable({ name, name }, { index = aimTargetState })
             end
         Iris.End()
 
-        VMaxToggle("anim fix", config, "animfix", function(value)
+        GrimeraToggle("anim fix", config, "animfix", function(value)
             if not value then
                 ParryProcessing = false
                 ParryCooldownActive = false
@@ -7337,7 +7823,7 @@ function BuildVMaxUI()
         end)
     Iris.End()
 
-    Iris.Tab({ "v-apm" })
+    Iris.Tab({ "apm" })
         Iris.SeparatorText({ "spam" })
         local cpsState = Iris.TableState(config, "spam_cps", function(value)
             local n = tonumber(value)
@@ -7348,10 +7834,10 @@ function BuildVMaxUI()
             SaveConfig(false)
             return false
         end)
-        VMaxSliderBox("cps", cpsState, 120, 2000, "%d CPS")
+        GrimeraSliderBox("cps", cpsState, 120, 2000, "%d CPS")
         local spamVerState = Iris.State(config.spam_ver or "true spam")
-        if not spamVerState.__vmaxBound then
-            spamVerState.__vmaxBound = true
+        if not spamVerState.__grimeraBound then
+            spamVerState.__grimeraBound = true
             spamVerState:onChange(function(value)
                 local name = tostring(value)
                 if name ~= "true spam" and name ~= "bursts" then return end
@@ -7365,7 +7851,7 @@ function BuildVMaxUI()
                 Iris.Selectable({ name, name }, { index = spamVerState })
             end
         Iris.End()
-        VMaxToggle("sword legitimacy", config, "animfix", function(value)
+        GrimeraToggle("sword legitimacy", config, "animfix", function(value)
             if not value then
                 ParryProcessing = false
                 ParryCooldownActive = false
@@ -7373,22 +7859,22 @@ function BuildVMaxUI()
             end
         end)
         local clashCurveState = Iris.State(config.clash_dot and "dot" or "neutral")
-        if not clashCurveState.__vmaxBound then
-            clashCurveState.__vmaxBound = true
+        if not clashCurveState.__grimeraBound then
+            clashCurveState.__grimeraBound = true
             clashCurveState:onChange(function(value)
                 config.clash_dot = tostring(value) == "dot"
                 SaveConfig(false)
             end)
         end
         Iris.Combo({ "curve" }, { index = clashCurveState })
-            for _, name in ipairs(VMaxClashCurveOptions) do
+            for _, name in ipairs(GrimeraClashCurveOptions) do
                 Iris.Selectable({ name, name }, { index = clashCurveState })
             end
         Iris.End()
-        VMaxToggle("mobile button", config, "show_spam", function(value)
+        GrimeraToggle("mobile button", config, "show_spam", function(value)
             MainFrame.Visible = value
         end)
-        VMaxKeybind("spam keybind", config.spam_keybind, function(newKey)
+        GrimeraKeybind("spam keybind", config.spam_keybind, function(newKey)
             config.spam_keybind = newKey
             SaveConfig(false)
         end)
@@ -7397,11 +7883,11 @@ function BuildVMaxUI()
     Iris.Tab({ "spoof" })
         Iris.SeparatorText({ "username" })
         local usernameToggleState
-        usernameToggleState = VMaxSpoofToggle("your username", config, "username_spoofer", function(value)
+        usernameToggleState = GrimeraSpoofToggle("your username", config, "username_spoofer", function(value)
             if value then
                 local name = SanitizeUsername(config.username_spoof)
                 if name == "" then
-                    Notify("v-max xtreme red", "enter a username first.", 4)
+                    Notify("grimera", "enter a username first.", 4)
                     task.defer(function()
                         if _G._417_gen ~= _configGen then return end
                         if usernameToggleState then usernameToggleState:set(false) end
@@ -7416,7 +7902,7 @@ function BuildVMaxUI()
             end
         end)
         local usernameInputToken = 0
-        VMaxSpoofInput("", "username", config, "username_spoof", function(value)
+        GrimeraSpoofInput("", "username", config, "username_spoof", function(value)
             config.username_spoof = value
             if not config.username_spoofer then return end
             usernameInputToken = usernameInputToken + 1
@@ -7437,11 +7923,11 @@ function BuildVMaxUI()
         end)
 
         local othersUsernameToggleState
-        othersUsernameToggleState = VMaxSpoofToggle("others username", config, "others_username_spoofer", function(value)
+        othersUsernameToggleState = GrimeraSpoofToggle("others username", config, "others_username_spoofer", function(value)
             if value then
                 local name = SanitizeUsername(config.others_username_spoof)
                 if name == "" then
-                    Notify("v-max xtreme red", "enter an others username first.", 4)
+                    Notify("grimera", "enter an others username first.", 4)
                     task.defer(function()
                         if _G._417_gen ~= _configGen then return end
                         if othersUsernameToggleState then othersUsernameToggleState:set(false) end
@@ -7456,7 +7942,7 @@ function BuildVMaxUI()
             end
         end)
         local othersUsernameInputToken = 0
-        VMaxSpoofInput("", "username", config, "others_username_spoof", function(value)
+        GrimeraSpoofInput("", "username", config, "others_username_spoof", function(value)
             config.others_username_spoof = value
             if not config.others_username_spoofer then return end
             othersUsernameInputToken = othersUsernameInputToken + 1
@@ -7477,7 +7963,7 @@ function BuildVMaxUI()
         end)
 
         Iris.SeparatorText({ "hat accessory" })
-        VMaxSpoofToggle("equip hat", config, "hat_spoofer", function(value)
+        GrimeraSpoofToggle("equip hat", config, "hat_spoofer", function(value)
             if value then
                 EnableHatSpoofer(config.hat_accessory_id, true)
             else
@@ -7485,7 +7971,7 @@ function BuildVMaxUI()
             end
         end)
         local hatIdToken = 0
-        VMaxSpoofInput("", "ID", config, "hat_accessory_id", function(value)
+        GrimeraSpoofInput("", "ID", config, "hat_accessory_id", function(value)
             config.hat_accessory_id = value
             if not config.hat_spoofer or value == "" then return end
             hatIdToken = hatIdToken + 1
@@ -7499,7 +7985,7 @@ function BuildVMaxUI()
         end)
         if Iris.Button({ "refresh" }).clicked() then
             if config.hat_accessory_id == "" then
-                Notify("v-max xtreme red", "enter a hat ID first.", 3)
+                Notify("grimera", "enter a hat ID first.", 3)
             else
                 config.hat_spoofer = true
                 EnableHatSpoofer(config.hat_accessory_id, true)
@@ -7510,7 +7996,7 @@ function BuildVMaxUI()
             DisableHatSpoofer()
             config.hat_spoofer = false
             SaveConfig(true)
-            Notify("v-max xtreme red", "removed hats.", 3)
+            Notify("grimera", "removed hats.", 3)
         end
 
         local function ParseAvatarInput(value)
@@ -7519,7 +8005,7 @@ function BuildVMaxUI()
             return digits and tonumber(digits) or nil
         end
         Iris.SeparatorText({ "avatar" })
-        VMaxSpoofToggle("your avatar", config, "avatar_spoofer", function(value)
+        GrimeraSpoofToggle("your avatar", config, "avatar_spoofer", function(value)
             if value then
                 local raw = tostring(config.avatar_id or ""):match("^%s*(.-)%s*$")
                 if raw ~= "" then
@@ -7536,21 +8022,21 @@ function BuildVMaxUI()
                                 SaveConfig(true)
                                 EnableAvatarSpoofer(resolved)
                             else
-                                Notify("v-max xtreme red", "could not resolve avatar id/name", 4)
+                                Notify("grimera", "could not resolve avatar id/name", 4)
                             end
                         end)
                     else
                         EnableAvatarSpoofer(id)
                     end
                 else
-                    Notify("v-max xtreme red", "enter avatar id/name first", 5)
+                    Notify("grimera", "enter avatar id/name first", 5)
                 end
             else
                 DisableAvatarSpoofer()
             end
         end)
         local avatarInputToken = 0
-        VMaxSpoofInput("", "ID / username", config, "avatar_id", function(value)
+        GrimeraSpoofInput("", "ID / username", config, "avatar_id", function(value)
             config.avatar_id = value
             if not config.avatar_spoofer or value == "" then return end
             avatarInputToken = avatarInputToken + 1
@@ -7575,7 +8061,7 @@ function BuildVMaxUI()
             end)
         end)
 
-        VMaxSpoofToggle("others avatar", config, "others_avatar_spoofer", function(value)
+        GrimeraSpoofToggle("others avatar", config, "others_avatar_spoofer", function(value)
             if value then
                 local raw = tostring(config.others_avatar_id or ""):match("^%s*(.-)%s*$")
                 if raw ~= "" then
@@ -7592,21 +8078,21 @@ function BuildVMaxUI()
                                 SaveConfig(true)
                                 EnableOthersAvatarSpoofer(resolved)
                             else
-                                Notify("v-max xtreme red", "could not resolve others avatar id/name", 4)
+                                Notify("grimera", "could not resolve others avatar id/name", 4)
                             end
                         end)
                     else
                         EnableOthersAvatarSpoofer(id)
                     end
                 else
-                    Notify("v-max xtreme red", "enter others avatar id/name first", 5)
+                    Notify("grimera", "enter others avatar id/name first", 5)
                 end
             else
                 DisableOthersAvatarSpoofer()
             end
         end)
         local othersAvatarInputToken = 0
-        VMaxSpoofInput("", "ID / username", config, "others_avatar_id", function(value)
+        GrimeraSpoofInput("", "ID / username", config, "others_avatar_id", function(value)
             config.others_avatar_id = value
             if not config.others_avatar_spoofer or value == "" then return end
             othersAvatarInputToken = othersAvatarInputToken + 1
@@ -7633,8 +8119,8 @@ function BuildVMaxUI()
 
         Iris.SeparatorText({ "device" })
         local deviceProfileState = Iris.State(config.device_spoof or "Off")
-        if not deviceProfileState.__vmaxBound then
-            deviceProfileState.__vmaxBound = true
+        if not deviceProfileState.__grimeraBound then
+            deviceProfileState.__grimeraBound = true
             deviceProfileState:onChange(function(value)
                 local name = tostring(value)
                 if name == "" then return end
@@ -7652,19 +8138,19 @@ function BuildVMaxUI()
         if Iris.Button({ "set device & rejoin" }).clicked() then
             if EnableDeviceSpoofer(config.device_spoof) then
                 if config.device_spoof == "Off" then
-                    Notify("v-max xtreme red", "device spoof off. rejoin to restore your real device.", 5)
+                    Notify("grimera", "device spoof off. rejoin to restore your real device.", 5)
                 else
-                    Notify("v-max xtreme red", "others will see " .. config.device_spoof .. ". rejoining now.", 4)
+                    Notify("grimera", "others will see " .. config.device_spoof .. ". rejoining now.", 4)
                     task.delay(1.5, RejoinDeviceSpoofer)
                 end
             else
-                Notify("v-max xtreme red", "executor can't queue scripts, so the profile device won't change.", 5)
+                Notify("grimera", "executor can't queue scripts, so the profile device won't change.", 5)
             end
         end
 
         local deviceScreenState = Iris.State(config.device_screen or "Off")
-        if not deviceScreenState.__vmaxBound then
-            deviceScreenState.__vmaxBound = true
+        if not deviceScreenState.__grimeraBound then
+            deviceScreenState.__grimeraBound = true
             deviceScreenState:onChange(function(value)
                 local name = tostring(value)
                 if name == "" then return end
@@ -7681,9 +8167,9 @@ function BuildVMaxUI()
         if Iris.Button({ "apply" }).clicked() then
             SetDeviceScreen(config.device_screen)
             if config.device_screen == "Off" then
-                Notify("v-max xtreme red", "screen back to normal. rejoin to fully clear the mobile layout.", 5)
+                Notify("grimera", "screen back to normal. rejoin to fully clear the mobile layout.", 5)
             else
-                Notify("v-max xtreme red", "your screen now acts like " .. config.device_screen .. ".", 4)
+                Notify("grimera", "your screen now acts like " .. config.device_screen .. ".", 4)
             end
         end
         local shownDevice = config.device_spoof ~= "Off" and config.device_spoof or "real"
@@ -7692,14 +8178,14 @@ function BuildVMaxUI()
         Iris.Text({ "profile needs a rejoin - screen is instant", true })
 
         Iris.SeparatorText({ "winstreak" })
-        VMaxSpoofToggle("winstreak spoofer", config, "winstreak_spoofer", function(value)
+        GrimeraSpoofToggle("winstreak spoofer", config, "winstreak_spoofer", function(value)
             if value then
                 EnableWinstreakSpoofer()
             else
                 DisableWinstreakSpoofer()
             end
         end)
-        VMaxSpoofInput("", "1007", config, "spoof_winstreak", function(value)
+        GrimeraSpoofInput("", "1007", config, "spoof_winstreak", function(value)
             if value == "" then
                 value = "1007"
             end
@@ -7711,26 +8197,26 @@ function BuildVMaxUI()
         if Iris.Button({ "debug" }).clicked() then
             if config.winstreak_spoofer then
                 EnableWinstreakSpoofer()
-                Notify("v-max xtreme red", "winstreak display refreshed.", 3)
+                Notify("grimera", "winstreak display refreshed.", 3)
             else
-                Notify("v-max xtreme red", "enable winstreak spoofer first.", 3)
+                Notify("grimera", "enable winstreak spoofer first.", 3)
             end
         end
 
         Iris.SeparatorText({ "sword" })
-        VMaxSpoofToggle("sword changer", config, "sword_changer", function(value)
+        GrimeraSpoofToggle("sword changer", config, "sword_changer", function(value)
             if value then
                 if config.sword_name ~= "" then
                     EnableSwordChanger(config.sword_name)
                 else
-                    Notify("v-max xtreme red", "enter a sword name first", 4)
+                    Notify("grimera", "enter a sword name first", 4)
                 end
             else
                 DisableSwordChanger()
             end
         end)
         local swordNameToken = 0
-        VMaxSpoofInput("", "Witch's Curse", config, "sword_name", function(value)
+        GrimeraSpoofInput("", "Witch's Curse", config, "sword_name", function(value)
             config.sword_name = value
             if value == "" or not config.sword_changer then return end
             swordNameToken = swordNameToken + 1
@@ -7744,18 +8230,18 @@ function BuildVMaxUI()
         end, false)
         if Iris.Button({ "debug" }).clicked() then
             task.spawn(RestoreSwordPose)
-            Notify("v-max xtreme red", "sword position and animation restored.", 4)
+            Notify("grimera", "sword position and animation restored.", 4)
         end
 
         Iris.SeparatorText({ "explosion" })
         local explosionToggle
-        explosionToggle = VMaxSpoofToggle("explosion changer", config, "explosion_changer", function(value)
+        explosionToggle = GrimeraSpoofToggle("explosion changer", config, "explosion_changer", function(value)
             if value then
                 if config.explosion_name == "" then
-                    Notify("v-max xtreme red", "enter an explosion name first", 4)
+                    Notify("grimera", "enter an explosion name first", 4)
                     explosionToggle:set(false)
                 elseif not EnableExplosionChanger(config.explosion_name) then
-                    Notify("v-max xtreme red", "no explosion found with that name", 4)
+                    Notify("grimera", "no explosion found with that name", 4)
                     explosionToggle:set(false)
                 end
             else
@@ -7763,7 +8249,7 @@ function BuildVMaxUI()
             end
         end)
         local explosionNameToken = 0
-        VMaxSpoofInput("", "Red Moon Katana Explosion", config, "explosion_name", function(value)
+        GrimeraSpoofInput("", "Red Moon Katana Explosion", config, "explosion_name", function(value)
             config.explosion_name = value
             if value == "" or not config.explosion_changer then return end
             explosionNameToken = explosionNameToken + 1
@@ -7783,16 +8269,16 @@ function BuildVMaxUI()
             end
             config.explosion_changer = false
             SaveConfig(true)
-            Notify("v-max xtreme red", "explosion restored.", 4)
+            Notify("grimera", "explosion restored.", 4)
         end
 
         Iris.SeparatorText({ "cosmetics" })
-        VMaxSpoofToggle("headless", config.optim, "headless", function(_)
+        GrimeraSpoofToggle("headless", config.optim, "headless", function(_)
             if LocalPlayer.Character then
                 UpdateKorbloxHeadless(LocalPlayer.Character)
             end
         end)
-        VMaxSpoofToggle("korblox", config.optim, "korblox", function(_)
+        GrimeraSpoofToggle("korblox", config.optim, "korblox", function(_)
             if LocalPlayer.Character then
                 UpdateKorbloxHeadless(LocalPlayer.Character)
             end
@@ -7801,11 +8287,11 @@ function BuildVMaxUI()
 
     Iris.Tab({ "opti" })
         Iris.SeparatorText({ "performance" })
-        VMaxToggle("spike guard", config.optim, "antiLag")
-        VMaxToggle("fps boost", config.optim, "fpsBoost", function(value)
+        GrimeraToggle("spike guard", config.optim, "antiLag")
+        GrimeraToggle("fps boost", config.optim, "fpsBoost", function(value)
             ApplyFPSBoost(value)
         end)
-        VMaxToggle("no render", config.optim, "noRender", function(value)
+        GrimeraToggle("no render", config.optim, "noRender", function(value)
             if value then
                 StartNoRender()
             else
@@ -7816,7 +8302,7 @@ function BuildVMaxUI()
 
     Iris.Tab({ "vis" })
         Iris.SeparatorText({ "overlays" })
-        VMaxToggle("ball speed", config, "show_ball_speed", function(value)
+        GrimeraToggle("ball speed", config, "show_ball_speed", function(value)
             SpeedFrame.Visible = value
             if not value then
                 for _, row in pairs(BallSpeedRows) do
@@ -7826,7 +8312,7 @@ function BuildVMaxUI()
                 table.clear(BallSpeedPeaks)
             end
         end)
-        VMaxToggle("ability esp", config, "ability_esp", function(value)
+        GrimeraToggle("ability esp", config, "ability_esp", function(value)
             if value then
                 AbilityESP_Enable()
             else
@@ -7837,11 +8323,17 @@ function BuildVMaxUI()
 
     Iris.Tab({ "blatant" })
         Iris.SeparatorText({ "abilities" })
-        VMaxToggle("no thunder dash cd", config, "thunder_nocd", function(value)
+        GrimeraToggle("no thunder dash cd", config, "thunder_nocd", function(value)
             _G._417_setThunderNoCD(value)
         end)
+        GrimeraToggle("no dash cd", config, "dash_nocd", function(value)
+            _G._417_setDashNoCD(value)
+        end)
+        GrimeraToggle("no super jump cd", config, "super_jump_nocd", function(value)
+            _G._417_setSuperJumpNoCD(value)
+        end)
         Iris.SeparatorText({ "desync" })
-        VMaxToggle("immortality (indev)", config, "immortality", function(value)
+        GrimeraToggle("immortality (indev)", config, "immortality", function(value)
             if value then
                 _G._417_startImmortality()
             else
@@ -7850,8 +8342,8 @@ function BuildVMaxUI()
         end)
         local immortalModeLabel = (config.immortal_mode == "true") and "true orbit" or (config.immortal_mode or "circle")
         local immortalModeState = Iris.State(immortalModeLabel)
-        if not immortalModeState.__vmaxBound then
-            immortalModeState.__vmaxBound = true
+        if not immortalModeState.__grimeraBound then
+            immortalModeState.__grimeraBound = true
             immortalModeState:onChange(function(value)
                 local name = tostring(value)
                 local mode = (name == "true orbit") and "true" or name
@@ -7867,7 +8359,7 @@ function BuildVMaxUI()
             end
         Iris.End()
         Iris.SeparatorText({ "peptide" })
-        VMaxToggle("peptide lag", config, "peptide_spam", function(value)
+        GrimeraToggle("peptide lag", config, "peptide_spam", function(value)
             if not value then
                 local wasRunning = PeptideRunning
                 PeptideRunning = false
@@ -7877,10 +8369,10 @@ function BuildVMaxUI()
             end
             UpdatePeptideHUD(value)
         end)
-        VMaxToggle("mobile button", config, "show_lagger", function(value)
+        GrimeraToggle("mobile button", config, "show_lagger", function(value)
             UpdatePeptideHUD(nil, value)
         end)
-        VMaxKeybind("lag keybind", config.peptide_keybind, function(newKey)
+        GrimeraKeybind("lag keybind", config.peptide_keybind, function(newKey)
             config.peptide_keybind = newKey
             SaveConfig(false)
         end)
@@ -7894,6 +8386,8 @@ task.defer(function()
     if _G._417_gen ~= _configGen then return end
     SetAutoParry(config.auto_parry, false)
     if config.thunder_nocd then _G._417_setThunderNoCD(true) end
+    if config.dash_nocd then _G._417_setDashNoCD(true) end
+    if config.super_jump_nocd then _G._417_setSuperJumpNoCD(true) end
     if config.immortality then _G._417_startImmortality() end
     if config.optim.noRender then StartNoRender() end
     if config.optim.fpsBoost then ApplyFPSBoost(true) end
@@ -7995,9 +8489,10 @@ task.defer(function()
 end)
 
 pcall(function()
-    VMaxTrack(ReplicatedStorage.Remotes.ParrySuccessAll.OnClientEvent:Connect(function(_, parrier)
+    GrimeraTrack(ReplicatedStorage.Remotes.ParrySuccessAll.OnClientEvent:Connect(function(_, parrier)
         if isInLobby() then return end
         if not is_player_alive_and_in_alive() then return end
+        if IsForcefieldShielded(LocalPlayer.Character) then return end
         if parrier and parrier.Parent and parrier.Parent ~= LocalPlayer.Character then
             if parrier.Parent.Parent ~= workspace.Alive then return end
         end
@@ -8020,7 +8515,7 @@ pcall(function()
         end
     end))
 
-    VMaxTrack(ReplicatedStorage.Remotes.ParrySuccessAll.OnClientEvent:Connect(function(_, parrier)
+    GrimeraTrack(ReplicatedStorage.Remotes.ParrySuccessAll.OnClientEvent:Connect(function(_, parrier)
         if isInLobby() then return end
         local myHrp = LocalPlayer.Character and LocalPlayer.Character.PrimaryPart
         if not myHrp then return end
@@ -8054,7 +8549,7 @@ pcall(function()
     end))
 end)
 
-VMaxTrack(BallsFolder.ChildRemoved:Connect(function()
+GrimeraTrack(BallsFolder.ChildRemoved:Connect(function()
     CurrentTarget = nil
     parried_balls = setmetatable({}, { __mode = "k" })
     parryActive = false
@@ -8063,7 +8558,7 @@ end))
 
 task.defer(function()
     if cachedTrainingBalls then
-        VMaxTrack(cachedTrainingBalls.ChildRemoved:Connect(function() CurrentTarget = nil end))
+        GrimeraTrack(cachedTrainingBalls.ChildRemoved:Connect(function() CurrentTarget = nil end))
     end
 end)
 
@@ -8075,10 +8570,10 @@ MakeDraggable(MainFrame, CfgPos.saver("hud_spam_pos"), StatusBtn, ToggleSpam)
 
 task.spawn(function()
     task.wait(1.2)
-    Notify("v-max xtreme red", "v-max xtreme red edition active.", 8)
+    Notify("grimera", "grimera active.", 8)
 end)
 
-local function VMaxApplyViewportLayout()
+local function GrimeraApplyViewportLayout()
     local cam = workspace.CurrentCamera
     local vp = cam and cam.ViewportSize
     if not vp then return end
@@ -8095,7 +8590,7 @@ local function VMaxApplyViewportLayout()
     local keepX = math.min(96, w)
     local keepY = math.min(48, h)
     local topInset = 8
-    if VMaxIsTouch then
+    if GrimeraIsTouch then
         pcall(function()
             topInset = math.max(topInset, game:GetService("GuiService"):GetGuiInset().Y + 8)
         end)
@@ -8110,24 +8605,24 @@ local function VMaxApplyViewportLayout()
         posState:set(Vector2.new(x, y))
     end
 end
-_G._417_applyViewport = VMaxApplyViewportLayout
+_G._417_applyViewport = GrimeraApplyViewportLayout
 
 do
     local function bindViewport()
         local cam = workspace.CurrentCamera
         if not cam then return end
-        VMaxTrack(cam:GetPropertyChangedSignal("ViewportSize"):Connect(VMaxApplyViewportLayout))
+        GrimeraTrack(cam:GetPropertyChangedSignal("ViewportSize"):Connect(GrimeraApplyViewportLayout))
     end
     bindViewport()
-    VMaxTrack(workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(bindViewport))
-    task.delay(1.5, VMaxApplyViewportLayout)
+    GrimeraTrack(workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(bindViewport))
+    task.delay(1.5, GrimeraApplyViewportLayout)
 end
 
-if VMaxIsTouch then
+if GrimeraIsTouch then
     do
         local host = game:FindFirstChild("CoreGui") or LocalPlayer:WaitForChild("PlayerGui")
         local gui = Instance.new("ScreenGui")
-        gui.Name = "VMax_mobile_toggle"
+        gui.Name = "Grimera_mobile_toggle"
         gui.ResetOnSpawn = false
         gui.IgnoreGuiInset = true
         gui.DisplayOrder = 1001
@@ -8135,7 +8630,7 @@ if VMaxIsTouch then
         gui.Parent = host
 
         local btn = Instance.new("TextButton")
-        btn.Name = "VMaxMenuButton"
+        btn.Name = "GrimeraMenuButton"
         btn.Size = UDim2.fromOffset(60, 60)
         btn.Position = CfgPos.decUDim2(config.hud_mobile_pos, UDim2.new(1, -76, 0, 94))
         btn.BackgroundColor3 = VANTA_CARD
